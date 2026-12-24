@@ -75,12 +75,7 @@ impl WhisperCompatProvider {
 #[async_trait]
 impl SttProvider for WhisperCompatProvider {
     async fn connect(&mut self, config: &SttConfig) -> Result<()> {
-        if config.api_key.is_empty()
-            && !self
-                .provider_config
-                .endpoint
-                .starts_with("http://127.0.0.1:")
-        {
+        if config.api_key.is_empty() {
             anyhow::bail!("{} API key is empty", self.provider_config.provider_name);
         }
         self.stt_config = Some(config.clone());
@@ -105,6 +100,7 @@ impl SttProvider for WhisperCompatProvider {
 
     async fn recv_transcript(&mut self) -> Result<Option<TranscriptEvent>> {
         // File-based — transcription happens in disconnect().
+        std::future::pending::<()>().await;
         Ok(None)
     }
 

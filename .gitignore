@@ -54,3 +54,8 @@ __pycache__/
 
 # Internal design docs (not for public distribution)
 docs/superpowers/
+
+# 本机运行文件与服务资料
+/tools/node-runtime/
+/backend-data/
+*.vsl

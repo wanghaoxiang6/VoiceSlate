@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { useAppStore } from '../stores/appStore'
 import type { PipelineState } from '../stores/appStore'
 import { getHistory, getHistoryStats } from '../lib/tauri'
+import { toast } from '../components/Toast'
 
 export function useTauriEvents() {
   const {
@@ -12,11 +13,14 @@ export function useTauriEvents() {
     appendPolishedChunk,
     setPipelineState,
     setTargetApp,
+    setQuickAnswer,
     setPipelineError,
     setAccessibilityTrusted,
     setHistory,
     setHistoryStats,
+    config,
   } = useAppStore()
+  const isZh = config.ui_language === 'zh'
 
   useEffect(() => {
     let cancelled = false
@@ -63,6 +67,14 @@ export function useTauriEvents() {
         setAccessibilityTrusted(false)
       }
     })
+    addListener<{ question: string; answer: string }>('quick_action:answer', setQuickAnswer)
+    addListener<{ path: string; file_name: string }>('screenshot:capture', (payload) => {
+      toast.success(
+        isZh
+          ? `截图已复制到剪贴板，并保存为 ${payload.file_name}`
+          : `Screenshot copied to clipboard and saved as ${payload.file_name}`,
+      )
+    })
 
     addListener<void>('tray:settings', () => {
       window.location.hash = '#/settings'
@@ -88,9 +100,11 @@ export function useTauriEvents() {
     appendPolishedChunk,
     setPipelineState,
     setTargetApp,
+    setQuickAnswer,
     setPipelineError,
     setAccessibilityTrusted,
     setHistory,
     setHistoryStats,
+    isZh,
   ])
 }

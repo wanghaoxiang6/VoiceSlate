@@ -38,7 +38,7 @@ export function AboutPane() {
             <button
               key={lang.code}
               onClick={() => handleSelectLanguage(lang.code)}
-              className={`cursor-pointer rounded-[8px] border px-4 py-3 text-[13px] transition-all ${
+            className={`jelly-btn cursor-pointer rounded-[8px] border px-4 py-3 text-[13px] transition-all ${
                 currentLang === lang.code
                   ? 'border-accent bg-accent/10 font-medium text-accent'
                   : 'border-border bg-bg-secondary text-text-primary hover:border-text-tertiary'
@@ -69,7 +69,7 @@ export function AboutPane() {
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-[10px] border border-border">
+    <div className="jelly-card ui-bubble-card overflow-hidden rounded-[10px] border border-border">
       <div className="border-b border-border bg-bg-secondary/50 px-3 py-2.5">
         <h3 className="text-[13px] font-medium text-text-primary">{title}</h3>
       </div>

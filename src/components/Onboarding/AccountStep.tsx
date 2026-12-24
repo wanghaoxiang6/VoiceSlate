@@ -107,7 +107,7 @@ export function AccountStep() {
             </div>
             <div>
               <p className="text-[13px] font-medium text-text-primary">Free Plan</p>
-              <p className="text-[12px] text-text-secondary">15 min voice + 100K tokens</p>
+              <p className="text-[12px] text-text-secondary">36,000 voice characters or 7 days</p>
             </div>
           </div>
         </div>

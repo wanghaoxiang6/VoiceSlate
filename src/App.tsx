@@ -23,20 +23,19 @@ import { MainLayout } from './components/MainLayout'
 import { HomePage } from './components/HomePage'
 import { UpgradePage } from './components/UpgradePage'
 import { AccountPage } from './components/AccountPage'
+import { ScreenshotOverlay } from './components/ScreenshotOverlay'
 import { ToastContainer } from './components/Toast'
+import { ChildPetApp } from './components/ChildPet'
+import { ChildVoiceExperiment } from './components/Experiments/ChildVoice'
+
+function applyDocumentLanguage(uiLanguage: string) {
+  const normalized = uiLanguage === 'zh' ? 'zh-CN' : 'en'
+  document.documentElement.lang = normalized
+  document.documentElement.setAttribute('data-ui-language', uiLanguage)
+}
 
 function normalizeConfig(config: AppConfig): AppConfig {
   const next = { ...config }
-
-  if (next.stt_provider === 'cloud') {
-    next.stt_provider = 'openai-whisper'
-    next.stt_api_key = ''
-  }
-
-  if (next.llm_provider === 'cloud') {
-    next.llm_provider = 'openai'
-    next.llm_api_key = ''
-  }
 
   if (!next.llm_base_url || next.llm_base_url.includes('/api/proxy')) {
     const defaults = LLM_DEFAULT_CONFIG[next.llm_provider] ?? LLM_DEFAULT_CONFIG.openai
@@ -50,7 +49,61 @@ function normalizeConfig(config: AppConfig): AppConfig {
     next.llm_model = LLM_DEFAULT_CONFIG.deepseek.model
   }
 
+  if (!next.prompt_mode) {
+    next.prompt_mode = 'direct'
+  }
+  if (!next.prompt_role) {
+    next.prompt_role = 'default'
+  }
+
+  if (!next.translate_hotkey) {
+    next.translate_hotkey =
+      navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+1' : 'Ctrl+Shift+1'
+  }
+  if (!next.prompt_hotkey) {
+    next.prompt_hotkey =
+      navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+2' : 'Ctrl+Shift+2'
+  }
+  if (!next.ask_hotkey) {
+    next.ask_hotkey =
+      navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+3' : 'Ctrl+Shift+3'
+  }
+  if (!next.screenshot_hotkey) {
+    next.screenshot_hotkey =
+      navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+4' : 'Ctrl+Shift+4'
+  }
+  if (!next.stop_hotkey) {
+    next.stop_hotkey = navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+/' : 'F9'
+  }
+  if (typeof next.auto_intent_enabled !== 'boolean') {
+    next.auto_intent_enabled = false
+  }
+  if (typeof next.long_term_memory_enabled !== 'boolean') {
+    next.long_term_memory_enabled = true
+  }
+  if (typeof next.project_memory_enabled !== 'boolean') {
+    next.project_memory_enabled = true
+  }
+  if (typeof next.ai_memory_summary_enabled !== 'boolean') {
+    next.ai_memory_summary_enabled = true
+  }
+  if (typeof next.voice_identity_enabled !== 'boolean') {
+    next.voice_identity_enabled = true
+  }
+  if (!next.voice_sync_mode) {
+    next.voice_sync_mode = 'local_only'
+  }
+
   return next
+}
+
+function hasUsableLocalSetup(config: AppConfig): boolean {
+  return (
+    config.stt_provider !== 'local-whisper' &&
+    config.stt_api_key.trim() !== '' &&
+    config.stt_api_key.trim() !== 'local-whisper' &&
+    config.llm_api_key.trim() !== ''
+  )
 }
 
 function CapsuleApp() {
@@ -77,6 +130,29 @@ function CapsuleApp() {
   return <Capsule />
 }
 
+function CaptureApp() {
+  useTheme()
+  const setConfig = useAppStore((s) => s.setConfig)
+
+  useEffect(() => {
+    getConfig()
+      .then((config) => {
+        setConfig(normalizeConfig(config))
+      })
+      .catch((error) => {
+        console.error('Failed to load config in capture window:', error)
+      })
+  }, [setConfig])
+
+  return <ScreenshotOverlay />
+}
+
+function ChildPetShell() {
+  useTheme()
+
+  return <ChildPetApp />
+}
+
 function MainApp() {
   useTauriEvents()
   useTheme()
@@ -95,18 +171,20 @@ function MainApp() {
 
   useEffect(() => {
     loadOnboardingCompleted().then(async (done) => {
-      setOnboardingCompleted(done)
-      if (done) {
-        try {
-          const [config, history, historyStats, dictionary] = await Promise.all([
-            getConfig(),
+      try {
+        const config = await getConfig()
+        const normalized = normalizeConfig(config)
+        const setupDone = done || hasUsableLocalSetup(normalized)
+        setOnboardingCompleted(setupDone)
+        setConfig(normalized)
+        setSavedConfig(normalized)
+
+        if (setupDone) {
+          const [history, historyStats, dictionary] = await Promise.all([
             getHistory(200, 0),
             getHistoryStats(),
             getDictionary(),
           ])
-          const normalized = normalizeConfig(config)
-          setConfig(normalized)
-          setSavedConfig(normalized)
           setHistory(history)
           setHistoryStats(historyStats)
           setDictionary(dictionary)
@@ -119,10 +197,11 @@ function MainApp() {
             i18n.changeLanguage(normalized.ui_language)
             localStorage.setItem('ui_language', normalized.ui_language)
           }
-        } catch (e) {
-          console.error('Failed to load initial data:', e)
-          setLoadError(true)
         }
+      } catch (e) {
+        console.error('Failed to load initial data:', e)
+        setOnboardingCompleted(done)
+        setLoadError(true)
       }
       setLoaded(true)
     })
@@ -140,6 +219,22 @@ function MainApp() {
   ])
 
   const user = useAuthStore((s) => s.user)
+  const [scopeVersion, bumpScope] = useState(0)
+  useEffect(()=>{
+    let active=true
+    let seq=0
+    const sync=()=>{
+      const current=++seq
+      setHistory([])
+      setHistoryStats(useAppStore.getInitialState().historyStats)
+      bumpScope(v=>v+1)
+      void Promise.all([getHistory(200,0),getHistoryStats()]).then(([h,stats])=>{
+        if(active&&seq===current){setHistory(h);setHistoryStats(stats)}
+      }).catch(()=>{})
+    }
+    window.addEventListener('vs-account-synced',sync)
+    return ()=>{active=false;window.removeEventListener('vs-account-synced',sync)}
+  },[setHistory,setHistoryStats])
 
   useEffect(() => {
     if (!loaded || !user) return
@@ -195,18 +290,27 @@ function MainApp() {
 
   return (
     <MainLayout>
-      {route === 'home' && <HomePage />}
+      {route === 'home' && <HomePage key={scopeVersion} />}
       {route === 'settings' && <Settings />}
-      {route === 'history' && <History />}
+      {route === 'history' && <History key={scopeVersion} />}
       {route === 'upgrade' && <UpgradePage />}
       {route === 'account' && <AccountPage />}
+      {route === 'experiments/child-slot' && <ChildVoiceExperiment />}
       <ToastContainer />
     </MainLayout>
   )
 }
 
 function App() {
+  const uiLanguage = useAppStore((s) => s.config.ui_language)
+
+  useEffect(() => {
+    applyDocumentLanguage(uiLanguage)
+  }, [uiLanguage])
+
   if (window.location.hash === '#capsule') return <CapsuleApp />
+  if (window.location.hash.startsWith('#capture')) return <CaptureApp />
+  if (window.location.hash === '#child-pet') return <ChildPetShell />
   return <MainApp />
 }
 

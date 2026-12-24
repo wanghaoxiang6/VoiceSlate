@@ -80,13 +80,26 @@ vi.mock('../../../lib/tauri', () => ({
   setAutoStart: vi.fn().mockResolvedValue(undefined),
   testSttConnection: vi.fn().mockResolvedValue(true),
   testLlmConnection: vi.fn().mockResolvedValue(true),
+  listAudioInputDevices: vi.fn().mockResolvedValue(['麦克风 (USB Advanced Audio Device)']),
+  measureAudioInputHealth: vi.fn().mockResolvedValue({
+    device_name: '麦克风 (USB Advanced Audio Device)',
+    sample_rate: 48000,
+    channels: 2,
+    duration_ms: 5000,
+    sample_count: 240000,
+    peak: 0.1,
+    rms: 0.03,
+    peak_db: -20,
+    rms_db: -30,
+    non_silent_ratio: 0.2,
+    verdict: 'ready',
+    message: '麦克风音量足够，应该可以进行云端识别。',
+  }),
   fetchLlmModels: vi.fn().mockResolvedValue(['gpt-4o', 'gpt-3.5-turbo']),
   addDictionaryEntry: vi.fn().mockResolvedValue(undefined),
   removeDictionaryEntry: vi.fn().mockResolvedValue(undefined),
   getDictionary: vi.fn().mockResolvedValue([]),
   updateConfig: vi.fn().mockResolvedValue(undefined),
-  getSttCorrectionSuggestions: vi.fn().mockResolvedValue([]),
-  markSttCorrectionSuggestion: vi.fn().mockResolvedValue(undefined),
 }))
 
 // ─── Mock @tauri-apps/plugin-opener ─────────────────────────────────────────
@@ -438,7 +451,7 @@ describe('appStore getInitialState 包含 llmModels', () => {
 
   it('getInitialState 不改变 llmModels 以外的字段', () => {
     const initial = useAppStore.getInitialState()
-    expect(initial.config.hotkey).toBe('AltRight')
+    expect(initial.config.hotkey).toBe('F9')
     expect(initial.pipelineState).toBe('idle')
     expect(initial.dictionary).toEqual([])
   })

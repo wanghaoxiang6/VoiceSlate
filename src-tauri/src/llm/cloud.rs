@@ -49,12 +49,25 @@ impl LlmProvider for CloudLlmProvider {
         let system_prompt = prompt::build_system_prompt(
             req.app_type,
             &req.dictionary,
+            &req.prompt_mode,
+            &req.prompt_role,
             req.translate_enabled,
             &req.target_lang,
             has_selected_text,
+            req.memory_context.as_deref(),
         );
 
         let mut messages = vec![serde_json::json!({ "role": "system", "content": system_prompt })];
+        if let Some(memory_context) = req
+            .memory_context
+            .as_ref()
+            .filter(|value| !value.trim().is_empty())
+        {
+            messages.push(serde_json::json!({
+                "role": "system",
+                "content": memory_context
+            }));
+        }
         if has_selected_text {
             messages.push(serde_json::json!({
                 "role": "user",
@@ -106,15 +119,15 @@ impl LlmProvider for CloudLlmProvider {
         if let Some(callback) = on_chunk {
             let mut full_text = String::new();
             let mut stream = response.bytes_stream();
-            let mut buffer = String::new();
-
+            // 先收齐一行再读取文字，避免把分两次传来的汉字拆坏。
+            let mut buffer = Vec::<u8>::new();
             while let Some(chunk) = stream.next().await {
                 let chunk = chunk?;
-                buffer.push_str(&String::from_utf8_lossy(&chunk));
+                buffer.extend_from_slice(&chunk);
 
-                while let Some(line_end) = buffer.find('\n') {
-                    let line = buffer[..line_end].trim().to_string();
-                    buffer = buffer[line_end + 1..].to_string();
+                while let Some(line_end) = buffer.iter().position(|&b| b == b'\n') {
+                    let line = String::from_utf8(buffer.drain(..=line_end).collect())?;
+                    let line = line.trim();
 
                     if let Some(data) = line.strip_prefix("data: ") {
                         if data == "[DONE]" {

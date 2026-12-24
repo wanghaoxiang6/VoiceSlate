@@ -1,6 +1,6 @@
 import { useAppStore } from '../../stores/appStore'
 import { STT_PROVIDERS } from '../../lib/constants'
-import { testSttConnection } from '../../lib/tauri'
+import { recoverSttApiKey, testSttConnection } from '../../lib/tauri'
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react'
 
 export function SttSetupStep() {
@@ -9,11 +9,24 @@ export function SttSetupStep() {
   const sttTestStatus = useAppStore((s) => s.sttTestStatus)
   const setSttTestStatus = useAppStore((s) => s.setSttTestStatus)
   const isLocal = config.stt_provider === 'local-whisper'
+  const hasPlaceholderKey =
+    !config.stt_api_key.trim() || config.stt_api_key.trim() === 'local-whisper'
+
+  const recoverKeyIfNeeded = async (provider: typeof config.stt_provider) => {
+    if (provider === 'local-whisper' || provider === 'cloud') return null
+    if (!hasPlaceholderKey) return config.stt_api_key
+    const recovered = await recoverSttApiKey(provider)
+    if (recovered) {
+      updateConfig({ stt_api_key: recovered })
+    }
+    return recovered
+  }
 
   const handleTest = async () => {
     setSttTestStatus('testing')
     try {
-      const ok = await testSttConnection(config.stt_api_key, config.stt_provider)
+      const recoveredKey = await recoverKeyIfNeeded(config.stt_provider)
+      const ok = await testSttConnection(recoveredKey ?? config.stt_api_key, config.stt_provider)
       setSttTestStatus(ok ? 'success' : 'error')
     } catch {
       setSttTestStatus('error')
@@ -25,8 +38,15 @@ export function SttSetupStep() {
       <Field label="Speech Recognition Service">
         <select
           value={config.stt_provider}
-          onChange={(e) => {
-            updateConfig({ stt_provider: e.target.value as typeof config.stt_provider })
+          onChange={async (e) => {
+            const provider = e.target.value as typeof config.stt_provider
+            updateConfig({ stt_provider: provider })
+            if (provider !== 'local-whisper' && provider !== 'cloud' && hasPlaceholderKey) {
+              const recovered = await recoverSttApiKey(provider)
+              if (recovered) {
+                updateConfig({ stt_api_key: recovered })
+              }
+            }
             setSttTestStatus('idle')
           }}
           className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
@@ -71,7 +91,7 @@ export function SttSetupStep() {
             />
             <button
               onClick={handleTest}
-              disabled={!config.stt_api_key || sttTestStatus === 'testing'}
+              disabled={sttTestStatus === 'testing'}
               className="px-4 py-2.5 bg-accent text-white rounded-[10px] text-[13px] border-none cursor-pointer hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
             >
               {sttTestStatus === 'testing' && <Loader2 size={14} className="animate-spin" />}
@@ -105,7 +125,7 @@ function TestStatusHint({ status }: { status: string }) {
   if (status === 'error') {
     return (
       <p className="flex items-center gap-1 text-[12px] text-error mt-2">
-        <XCircle size={13} /> Connection failed, please check your API Key
+        <XCircle size={13} /> Connection failed, please check your config
       </p>
     )
   }

@@ -1,3 +1,3 @@
 pub mod capture;
 
-pub use capture::{AudioCaptureHandle, AudioConfig, CaptureState};
+pub use capture::{AudioCaptureHandle, AudioConfig, AudioInputHealthReport, CaptureState};

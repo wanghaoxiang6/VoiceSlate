@@ -3,6 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../stores/appStore'
 import { useAuthStore } from '../../stores/authStore'
 import { LLM_PROVIDERS, LLM_DEFAULT_CONFIG, TARGET_LANGUAGES } from '../../lib/constants'
+import {
+  PROMPT_MODE_OPTIONS,
+  PROMPT_ROLE_OPTIONS,
+  getPromptModeDescription,
+  getPromptRoleDescription,
+} from '../../lib/promptModes'
 import { benchLlmConnection, fetchLlmModels } from '../../lib/tauri'
 import { FormField } from './shared/FormField'
 import { Toggle } from './shared/Toggle'
@@ -17,6 +23,11 @@ export function LlmPane() {
   const setLlmLatencyMs = useAppStore((s) => s.setLlmLatencyMs)
   const { user, plan } = useAuthStore()
   const { t } = useTranslation()
+  const isZh = config.ui_language === 'zh'
+  const promptRoleVisible =
+    config.prompt_mode === 'codex' ||
+    config.prompt_mode === 'claude' ||
+    config.prompt_mode === 'structured'
 
   const isCloud = config.llm_provider === 'cloud'
 
@@ -95,7 +106,7 @@ export function LlmPane() {
             setLlmLatencyMs(null)
             setModels([])
           }}
-          className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+          className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
         >
           {LLM_PROVIDERS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -104,6 +115,62 @@ export function LlmPane() {
           ))}
         </select>
       </FormField>
+
+      <FormField label={isZh ? '输出风格' : 'Output style'}>
+        <select
+          value={config.prompt_mode}
+          onChange={(e) =>
+            updateConfig({ prompt_mode: e.target.value as typeof config.prompt_mode })
+          }
+          className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+        >
+          {PROMPT_MODE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {isZh ? getPromptModeLabelZh(option.value) : option.label}
+            </option>
+          ))}
+        </select>
+        <div className="mt-2 rounded-[10px] border border-border bg-bg-secondary/50 px-3 py-2.5">
+          <p className="text-[12px] text-text-primary">
+            {getPromptModeDescription(config.prompt_mode, isZh)}
+          </p>
+          {config.prompt_mode === 'codex' && (
+            <p className="text-[11px] text-text-tertiary mt-1.5">
+              {isZh
+                ? '会尽量整理成任务、上下文、范围、约束、验证这些段落，适合直接贴到 Codex。'
+                : 'Outputs a structured task with context, scope, constraints, and validation for Codex.'}
+            </p>
+          )}
+        </div>
+      </FormField>
+
+      {promptRoleVisible && (
+        <FormField label={isZh ? 'Prompt 角色' : 'Prompt role'}>
+          <select
+            value={config.prompt_role}
+            onChange={(e) =>
+              updateConfig({ prompt_role: e.target.value as typeof config.prompt_role })
+            }
+            className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+          >
+            {PROMPT_ROLE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {isZh ? option.zhLabel : option.label}
+              </option>
+            ))}
+          </select>
+          <div className="mt-2 rounded-[10px] border border-border bg-bg-secondary/50 px-3 py-2.5">
+            <p className="text-[12px] text-text-primary">
+              {getPromptRoleDescription(config.prompt_role, isZh)}
+            </p>
+            <p className="text-[11px] text-text-tertiary mt-1.5">
+              {isZh
+                ? '只影响 Prompt 的整理角度，不会改变原始语音识别，也不会覆盖显式快捷键动作。'
+                : 'This only changes how prompts are shaped. It does not change speech recognition or override explicit action hotkeys.'}
+            </p>
+          </div>
+        </FormField>
+      )}
 
       {isCloud ? (
         <div className="border border-border rounded-[10px] px-3 py-3 space-y-2">
@@ -132,12 +199,12 @@ export function LlmPane() {
                   setLlmLatencyMs(null)
                 }}
                 placeholder={t('settings.enterApiKey')}
-                className="flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+                className="jelly-btn flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
               />
               <button
                 onClick={handleTest}
                 disabled={!config.llm_api_key || llmTestStatus === 'testing'}
-                className="px-4 py-2.5 bg-accent text-white rounded-[10px] text-[13px] border-none cursor-pointer hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+                className="jelly-btn-accent px-4 py-2.5 bg-accent text-white rounded-[10px] text-[13px] border-none cursor-pointer hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
               >
                 {llmTestStatus === 'testing' && <Loader2 size={14} className="animate-spin" />}
                 {t('settings.test')}
@@ -168,7 +235,7 @@ export function LlmPane() {
                     setLlmLatencyMs(null)
                   }}
                   placeholder="e.g. gpt-4o-mini"
-                  className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+                  className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
                 />
                 <datalist id="llm-model-list">
                   {models.map((m) => (
@@ -179,7 +246,7 @@ export function LlmPane() {
               <button
                 onClick={() => doFetchModels(config.llm_api_key, config.llm_base_url)}
                 disabled={fetchingModels || !config.llm_base_url}
-                className="px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-secondary cursor-pointer hover:border-border-focus disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+                className="jelly-btn px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-secondary cursor-pointer hover:border-border-focus disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
                 title={t('settings.fetchModels')}
               >
                 <RefreshCw size={14} className={fetchingModels ? 'animate-spin' : ''} />
@@ -197,13 +264,13 @@ export function LlmPane() {
               value={config.llm_base_url}
               onChange={(e) => updateConfig({ llm_base_url: e.target.value })}
               placeholder="https://open.bigmodel.cn/api/paas/v4"
-              className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+              className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
             />
           </FormField>
         </>
       )}
 
-      <div className="space-y-3 pt-1">
+      <div className="ui-settings-group space-y-3 pt-1">
         <Toggle
           checked={config.polish_enabled}
           onChange={(checked) => updateConfig({ polish_enabled: checked })}
@@ -231,7 +298,7 @@ export function LlmPane() {
           <select
             value={config.target_lang}
             onChange={(e) => updateConfig({ target_lang: e.target.value })}
-            className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+            className="jelly-btn w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
           >
             {TARGET_LANGUAGES.map((l) => (
               <option key={l.value} value={l.value}>
@@ -243,4 +310,18 @@ export function LlmPane() {
       )}
     </div>
   )
+}
+
+function getPromptModeLabelZh(mode: (typeof PROMPT_MODE_OPTIONS)[number]['value']) {
+  switch (mode) {
+    case 'codex':
+      return 'Codex Prompt'
+    case 'claude':
+      return 'Claude Prompt'
+    case 'structured':
+      return '结构化 Brief'
+    case 'direct':
+    default:
+      return '直接输入'
+  }
 }

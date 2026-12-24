@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { abortRecording } from '../../lib/tauri'
@@ -6,6 +8,8 @@ import { DurationTimer } from './DurationTimer'
 
 export function CapsuleRecording() {
   const reduced = useReducedMotion()
+  const [progress,setProgress]=useState(false)
+  useEffect(()=>{void invoke<boolean>('growth_note_active').then(setProgress).catch(()=>{})},[])
 
   const handleCancel = async (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -24,7 +28,7 @@ export function CapsuleRecording() {
         animate={reduced ? undefined : { opacity: [1, 0.5, 1] }}
         transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
       />
-      <Waveform />
+      {progress ? <span className="text-white text-[11px] whitespace-nowrap">记录进展</span> : <Waveform />}
       <div className="flex-1" />
       <DurationTimer />
       <button

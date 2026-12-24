@@ -6,7 +6,7 @@ VoiceSlate 是一款面向 Windows 的桌面语音输入工具。把光标放在
 
 [使用说明](#第一次听写) · [我的成长](#我的成长) · [资料与隐私](#资料与隐私) · [版本下载](https://github.com/wanghaoxiang6/VoiceSlate/releases) · [MIT 许可](LICENSE)
 
-> **Windows 0.1.28 成长体验版** 已放在[独立开发分支](https://github.com/wanghaoxiang6/VoiceSlate/tree/voiceslate/windows-growth-0.1.28)。下方「我的成长」展示该分支的功能。主分支保留原有听写流程，下载页的旧版没有成长入口。
+> 当前是 **Windows 0.1.28 成长体验版源码**。此分支来自本机桌面版，识别服务、启动和输出逻辑与[主分支](https://github.com/wanghaoxiang6/VoiceSlate)有差异。尚未发布对应安装包，请勿直接覆盖日常使用的稳定版。
 
 ## 第一次听写
 
@@ -50,28 +50,25 @@ VoiceSlate 是一款面向 Windows 的桌面语音输入工具。把光标放在
 - **导出阅读**　「完整文字导出」生成可直接阅读的 JSON 文件，内容是明文，不能用来恢复。工作数据库也没有整体加密，请妥善保管这些文件。
 - **从 0.1.27 升级**　首次启动会从 `voiceslate.db` 建立独立的 `voiceslate-growth.db`，保留旧库。之后两个版本各自新增的记录不会自动同步。回到旧版前，请先在新版另存加密备份。
 
-## 主分支开发说明
+## 从源码验证体验版
 
-主分支沿用 Windows 桌面版的语音识别、快捷键和输出设置。开发前请先阅读[运行约定](docs/VOICE_RUNTIME_CONTRACT_zh.md)、[稳定性记录](docs/VOICE_STABILITY_AUDIT_zh.md)和[桌面构建说明](docs/STABLE_DESKTOP_BUILD.md)。成长体验版的构建步骤见[分支说明](https://github.com/wanghaoxiang6/VoiceSlate/blob/voiceslate/windows-growth-0.1.28/README.md)。
+使用 Windows x64、Node.js 24、Rust 的 MSVC 工具链、Visual Studio C++ 生成工具和 WebView2。下面的命令在项目根目录执行。运行时使用本机安装的 Node.js，仓库不附带可执行文件。请使用独立的 Windows 测试环境，避免共用日常资料。
 
 ```powershell
 npm ci
-npm test
+npm ci --prefix backend
+New-Item -ItemType Directory -Force tools/node-runtime
+Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination tools/node-runtime/node.exe
 npm run build
-npm run tauri build
+npm test -- --maxWorkers=3
+Set-Location src-tauri
+cargo test --locked --lib
+cargo build --release --locked --features custom-protocol --bin voiceslate
 ```
 
-<details>
-<summary>查看早期版本的听写演示和界面</summary>
+生成的程序位于 `src-tauri/target/release/voiceslate.exe`。这里构建的是桌面程序，完整安装和签名流程仍需单独验证。可选的[声纹辅助服务](scripts/voiceprint_service.py)使用 [Resemblyzer](https://github.com/resemble-ai/Resemblyzer)，用于筛选参与个性化学习的内容，不能保证多人说话时只识别一个人。
 
-![听写演示](docs/images/demo.gif)
-![主窗口](docs/images/app-main-light.png)
-
-| 设置 | 历史记录 |
-| --- | --- |
-| ![设置](docs/images/app-settings.png) | ![历史记录](docs/images/app-history.png) |
-
-</details>
+本分支保留了原有的提示词、翻译、记忆和截图功能。儿童实验模块不是本次体验范围，未附带相关第三方素材。主分支的语音服务与启动方式见[运行约定](docs/VOICE_RUNTIME_CONTRACT_zh.md)，两套运行方式合并前需复测录音、长文本输出和启动流程。
 
 ## 项目资料
 

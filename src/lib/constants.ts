@@ -1,20 +1,22 @@
 // App metadata
 export const APP_NAME = 'VoiceSlate'
-export const APP_VERSION = 'v0.1.0'
+export const APP_VERSION = 'v0.1.28'
 export const APP_REPO_URL = 'https://github.com/wanghaoxiang6/VoiceSlate'
 export const APP_LICENSE_URL = 'https://github.com/wanghaoxiang6/VoiceSlate/blob/main/LICENSE'
 
-// Cloud API base URL. The public fork disables hosted defaults unless the
-// maintainer explicitly points these env vars at their own backend.
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'https://example.invalid'
+export const LOCAL_API_BASE_URL = 'http://127.0.0.1:8788'
+// Cloud API base URL. Local builds default to the bundled/local backend and
+// can be overridden by maintainers when they deploy their own hosted service.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? LOCAL_API_BASE_URL
 
 export const FREE_PLAN = {
-  sttMinutes: 15,
-  llmTokens: 100_000,
+  sttChars: 36_000,
+  trialDays: 7,
+  llmTokens: 200_000,
 } as const
 
 export const PRO_PLAN = {
-  price: '$4.99',
+  price: '$10.99',
   period: 'month',
   features: [
     { label: 'Managed STT', detail: 'Optional hosted transcription quota' },
@@ -26,7 +28,7 @@ export const PRO_PLAN = {
 } as const
 
 export const STT_PROVIDERS = [
-  { value: 'cloud-opus', label: 'Cloud Opus (Recommended)' },
+  { value: 'cloud', label: 'VoiceSlate 托管试用' },
   { value: 'volcengine-flash', label: 'Volcengine 极速识别' },
   { value: 'volcengine-standard', label: 'Volcengine 高精度识别' },
   { value: 'local-whisper', label: 'Local Whisper' },
@@ -39,6 +41,7 @@ export const STT_PROVIDERS = [
 ] as const
 
 export const LLM_PROVIDERS = [
+  { value: 'cloud', label: 'VoiceSlate 托管 AI' },
   { value: 'zhipu', label: 'Zhipu' },
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'siliconflow', label: 'SiliconFlow' },

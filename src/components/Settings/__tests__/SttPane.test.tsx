@@ -17,19 +17,19 @@ vi.mock('react-i18next', () => ({
         'settings.enterApiKey': 'Enter API Key',
         'settings.connectionSuccess': 'Connection successful',
         'settings.connectionFailed': 'Connection failed',
+        'settings.connectionFailedConfig': 'Connection failed, please check your config',
+        'settings.volcengineCredentialHint':
+          'Volcengine speech recognition uses OpenSpeech ASR credentials.',
+        'settings.volcengineCredentialHelp':
+          'For Volcengine STT, use the OpenSpeech ASR key from the speech console.',
+        'settings.volcengineNetworkHelp':
+          'VoiceSlate could not reach the Volcengine OpenSpeech endpoint.',
         'settings.storedLocally': 'Stored locally',
         'settings.sttLanguage': 'STT Language',
         'settings.cloudSttPro': 'Cloud STT (Pro)',
         'settings.sttSignInHint': 'Sign in to use cloud STT',
         'settings.sttUpgradeHint': 'Upgrade to Pro to use cloud STT',
         'settings.sttProActive': 'Cloud STT active',
-        'settings.voiceProfileSlot': 'Voice profile sample collection',
-        'settings.voiceProfileSlotDesc': 'Off by default',
-        'settings.voiceProfileInboxDir': 'Voice profile inbox folder',
-        'settings.voiceProfileInboxPlaceholder': 'Leave empty to use the default local inbox',
-        'settings.voiceProfileInboxHint': 'Writes local WAV and metadata only',
-        'settings.voiceProfileMinDuration': 'Min sample',
-        'settings.voiceProfileMinQuality': 'Quality threshold',
       }
       return translations[key] || key
     },
@@ -42,15 +42,9 @@ const mockAppStore = {
     stt_provider: 'deepgram' as string,
     stt_api_key: '',
     stt_language: 'en',
-    stt_correction_enabled: false,
-    stt_corrections: [],
-    voice_profile_enabled: false,
-    voice_profile_inbox_dir: '',
-    voice_profile_min_duration_seconds: 3,
-    voice_profile_min_quality_score: 0.65,
+    audio_input_device: '',
   },
   updateConfig: vi.fn(),
-  setSavedConfig: vi.fn(),
   sttTestStatus: 'idle' as 'idle' | 'testing' | 'success' | 'error',
   setSttTestStatus: vi.fn(),
   sttLatencyMs: null as number | null,
@@ -87,12 +81,7 @@ describe('SttPane', () => {
       stt_provider: 'deepgram',
       stt_api_key: '',
       stt_language: 'en',
-      stt_correction_enabled: false,
-      stt_corrections: [],
-      voice_profile_enabled: false,
-      voice_profile_inbox_dir: '',
-      voice_profile_min_duration_seconds: 3,
-      voice_profile_min_quality_score: 0.65,
+      audio_input_device: '',
     }
     mockAppStore.sttTestStatus = 'idle'
     mockAppStore.sttLatencyMs = null
@@ -101,9 +90,24 @@ describe('SttPane', () => {
 
     // Clear all mock function calls
     vi.clearAllMocks()
-    vi.mocked(tauri.getSttCorrectionSuggestions).mockResolvedValue([])
-    vi.mocked(tauri.markSttCorrectionSuggestion).mockResolvedValue(undefined)
-    vi.mocked(tauri.updateConfig).mockResolvedValue(undefined)
+    vi.mocked(tauri.recoverSttApiKey).mockResolvedValue(null)
+    vi.mocked(tauri.testSttConnection).mockResolvedValue(true)
+    vi.mocked(tauri.benchSttConnection).mockResolvedValue(234)
+    vi.mocked(tauri.listAudioInputDevices).mockResolvedValue(['麦克风 (USB Advanced Audio Device)'])
+    vi.mocked(tauri.measureAudioInputHealth).mockResolvedValue({
+      device_name: '麦克风 (USB Advanced Audio Device)',
+      sample_rate: 48000,
+      channels: 2,
+      duration_ms: 5000,
+      sample_count: 240000,
+      peak: 0.1,
+      rms: 0.03,
+      peak_db: -20,
+      rms_db: -30,
+      non_silent_ratio: 0.2,
+      verdict: 'ready',
+      message: '麦克风音量足够，应该可以进行云端识别。',
+    })
   })
 
   afterEach(() => {
@@ -119,7 +123,7 @@ describe('SttPane', () => {
       expect(providerSelect).toHaveValue('deepgram')
     })
 
-    it('updates config and resets state when provider changes', () => {
+    it('updates config and resets state when provider changes', async () => {
       render(<SttPane />)
       const selects = screen.getAllByRole('combobox')
       const providerSelect = selects[0]
@@ -127,8 +131,10 @@ describe('SttPane', () => {
       fireEvent.change(providerSelect, { target: { value: 'assemblyai' } })
 
       expect(mockAppStore.updateConfig).toHaveBeenCalledWith({ stt_provider: 'assemblyai' })
-      expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('idle')
-      expect(mockAppStore.setSttLatencyMs).toHaveBeenCalledWith(null)
+      await waitFor(() => {
+        expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('idle')
+        expect(mockAppStore.setSttLatencyMs).toHaveBeenCalledWith(null)
+      })
     })
   })
 
@@ -192,11 +198,11 @@ describe('SttPane', () => {
   })
 
   describe('Test button and latency display', () => {
-    it('test button is disabled when API key is empty', () => {
+    it('test button stays enabled when API key is empty so saved keys can be recovered', () => {
       render(<SttPane />)
       const buttons = screen.getAllByRole('button', { name: /test/i })
       const button = buttons[0]
-      expect(button).toBeDisabled()
+      expect(button).not.toBeDisabled()
     })
 
     it('test button is enabled when API key is present', () => {
@@ -216,9 +222,9 @@ describe('SttPane', () => {
       expect(button).toBeDisabled()
     })
 
-    it('calls benchSttConnection on test button click', async () => {
+    it('tests connectivity before benchmarking on test button click', async () => {
+      const mockTestStt = vi.mocked(tauri.testSttConnection)
       const mockBenchStt = vi.mocked(tauri.benchSttConnection)
-      mockBenchStt.mockResolvedValue(234)
 
       mockAppStore.config.stt_api_key = 'sk-test123'
       render(<SttPane />)
@@ -233,7 +239,85 @@ describe('SttPane', () => {
       })
 
       await waitFor(() => {
+        expect(mockTestStt).toHaveBeenCalledWith('sk-test123', 'deepgram')
+      })
+
+      await waitFor(() => {
         expect(mockBenchStt).toHaveBeenCalledWith('sk-test123', 'deepgram')
+      })
+    })
+
+    it('shows error without benchmarking when connectivity test fails', async () => {
+      vi.mocked(tauri.testSttConnection).mockResolvedValue(false)
+      const mockBenchStt = vi.mocked(tauri.benchSttConnection)
+
+      mockAppStore.config.stt_api_key = 'sk-test123'
+      render(<SttPane />)
+      const buttons = screen.getAllByRole('button', { name: /test/i })
+      fireEvent.click(buttons[0])
+
+      await waitFor(() => {
+        expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('error')
+      })
+      expect(mockBenchStt).not.toHaveBeenCalled()
+    })
+
+    it('shows Volcengine credential guidance for Volcengine providers', () => {
+      mockAppStore.config.stt_provider = 'volcengine-flash'
+
+      render(<SttPane />)
+
+      expect(
+        screen.getByText('Volcengine speech recognition uses OpenSpeech ASR credentials.'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows Volcengine-specific help when connectivity test throws', async () => {
+      vi.mocked(tauri.testSttConnection).mockRejectedValue(new Error('invalid access key'))
+
+      mockAppStore.config.stt_provider = 'volcengine-standard'
+      mockAppStore.config.stt_api_key = 'ark-llm-key'
+      render(<SttPane />)
+      const buttons = screen.getAllByRole('button', { name: /test/i })
+      fireEvent.click(buttons[0])
+
+      await waitFor(() => {
+        expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('error')
+      })
+      expect(
+        await screen.findByText(/For Volcengine STT, use the OpenSpeech ASR key/),
+      ).toBeInTheDocument()
+      expect(screen.getByText(/invalid access key/)).toBeInTheDocument()
+    })
+
+    it('shows Volcengine network help for request transport failures', async () => {
+      vi.mocked(tauri.testSttConnection).mockRejectedValue(
+        new Error('error sending request for url (https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash)'),
+      )
+
+      mockAppStore.config.stt_provider = 'volcengine-flash'
+      mockAppStore.config.stt_api_key = 'valid-app-key'
+      render(<SttPane />)
+      const buttons = screen.getAllByRole('button', { name: /test/i })
+      fireEvent.click(buttons[0])
+
+      expect(
+        await screen.findByText(/VoiceSlate could not reach the Volcengine OpenSpeech endpoint/),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/For Volcengine STT/)).not.toBeInTheDocument()
+    })
+
+    it('keeps success state when benchmark fails after connectivity succeeds', async () => {
+      vi.mocked(tauri.testSttConnection).mockResolvedValue(true)
+      vi.mocked(tauri.benchSttConnection).mockRejectedValue(new Error('timeout'))
+
+      mockAppStore.config.stt_api_key = 'sk-test123'
+      render(<SttPane />)
+      const buttons = screen.getAllByRole('button', { name: /test/i })
+      fireEvent.click(buttons[0])
+
+      await waitFor(() => {
+        expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('success')
       })
     })
 
@@ -260,7 +344,7 @@ describe('SttPane', () => {
       mockAppStore.sttTestStatus = 'error'
 
       render(<SttPane />)
-      expect(screen.getByText('Connection failed')).toBeInTheDocument()
+      expect(screen.getByText('Connection failed, please check your config')).toBeInTheDocument()
     })
 
     it('does not display latency when status is error', () => {
@@ -270,7 +354,7 @@ describe('SttPane', () => {
 
       render(<SttPane />)
       expect(screen.queryByText('234ms')).not.toBeInTheDocument()
-      expect(screen.getByText('Connection failed')).toBeInTheDocument()
+      expect(screen.getByText('Connection failed, please check your config')).toBeInTheDocument()
     })
   })
 
@@ -278,50 +362,18 @@ describe('SttPane', () => {
     it('renders language dropdown with current value', () => {
       render(<SttPane />)
       const selects = screen.getAllByRole('combobox')
-      const languageSelect = selects[1] // Second select is language
+      const languageSelect = selects[2] // Provider, microphone, then language
       expect(languageSelect).toHaveValue('en')
     })
 
     it('updates config when language changes', () => {
       render(<SttPane />)
       const selects = screen.getAllByRole('combobox')
-      const languageSelect = selects[1]
+      const languageSelect = selects[2]
 
       fireEvent.change(languageSelect, { target: { value: 'zh' } })
 
       expect(mockAppStore.updateConfig).toHaveBeenCalledWith({ stt_language: 'zh' })
-    })
-  })
-
-  describe('Voice profile slot', () => {
-    it('renders the voice profile switch off by default', () => {
-      render(<SttPane />)
-      expect(screen.getByText('Voice profile sample collection')).toBeInTheDocument()
-      const switches = screen.getAllByRole('switch')
-      expect(switches[0]).toHaveAttribute('aria-checked', 'false')
-      expect(screen.queryByPlaceholderText('Leave empty to use the default local inbox')).toBeNull()
-    })
-
-    it('enables voice profile collection when the switch is clicked', () => {
-      render(<SttPane />)
-      const switches = screen.getAllByRole('switch')
-
-      fireEvent.click(switches[0])
-
-      expect(mockAppStore.updateConfig).toHaveBeenCalledWith({
-        voice_profile_enabled: true,
-      })
-    })
-
-    it('shows advanced voice profile controls when enabled', () => {
-      mockAppStore.config.voice_profile_enabled = true
-      render(<SttPane />)
-
-      expect(
-        screen.getByPlaceholderText('Leave empty to use the default local inbox'),
-      ).toBeInTheDocument()
-      expect(screen.getByText('Min sample')).toBeInTheDocument()
-      expect(screen.getByText('Quality threshold')).toBeInTheDocument()
     })
   })
 

@@ -41,12 +41,12 @@ export function Settings() {
         {/* Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Title bar */}
-          <div className="flex items-center justify-between px-6 pt-4 pb-3 border-b border-border bg-bg-primary/50">
-            <h2 className="text-[15px] font-medium">{t(paneTitleKeys[activePane])}</h2>
+          <div className="jelly-surface-flat flex items-center justify-between px-6 pt-4 pb-3 border-b border-border bg-bg-primary/50">
+            <h2 className="app-page-title">{t(paneTitleKeys[activePane])}</h2>
           </div>
 
           {/* Pane content */}
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="flex-1 overflow-y-auto px-6 py-5 bg-bg-primary">
             <AnimatePresence mode="sync">
               <motion.div
                 key={activePane}

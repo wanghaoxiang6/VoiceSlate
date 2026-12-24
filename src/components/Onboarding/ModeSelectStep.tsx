@@ -40,9 +40,9 @@ export function ModeSelectStep() {
             </div>
             <p className="text-[13px] text-text-secondary">Zero config, ready to go</p>
             <div className="flex flex-col gap-0.5">
-              <Detail icon={Mic} text="15 min voice" />
-              <Detail icon={Bot} text="100K AI tokens" />
-              <Detail icon={Sparkles} text="One-time free credit" />
+              <Detail icon={Mic} text="36,000 recognized characters" />
+              <Detail icon={Bot} text="200K AI tokens" />
+              <Detail icon={Sparkles} text="7-day trial window" />
             </div>
           </div>
         </div>

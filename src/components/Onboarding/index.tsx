@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAppStore } from '../../stores/appStore'
-import { saveOnboardingCompleted, updateConfig as saveConfig } from '../../lib/tauri'
+import { getConfig, saveOnboardingCompleted, updateConfig as saveConfig } from '../../lib/tauri'
 import { OnboardingLayout } from './OnboardingLayout'
 import { WelcomeStep } from './WelcomeStep'
 import { SttSetupStep } from './SttSetupStep'
@@ -51,7 +51,8 @@ export function Onboarding() {
 
   const persistConfig = async () => {
     try {
-      await saveConfig(config)
+      const latestConfig = await getConfig()
+      await saveConfig({ ...latestConfig, ...config })
     } catch {
       // Best-effort save so onboarding can continue even if persistence fails once.
     }

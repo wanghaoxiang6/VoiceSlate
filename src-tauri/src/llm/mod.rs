@@ -32,9 +32,12 @@ pub struct PolishRequest {
     pub raw_text: String,
     pub app_type: AppType,
     pub dictionary: Vec<String>,
+    pub prompt_mode: String,
+    pub prompt_role: String,
     pub translate_enabled: bool,
     pub target_lang: String,
     pub selected_text: Option<String>,
+    pub memory_context: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

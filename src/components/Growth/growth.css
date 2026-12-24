@@ -1,0 +1,284 @@
+.vs-growth {
+  --leaf: var(--color-accent, #2563eb);
+  --line: var(--color-border, #d6e0e6);
+  --base: var(--color-bg-primary, #fff);
+  --soft: var(--color-bg-secondary, #f5f7fa);
+  --ink: var(--color-text-primary, #172736);
+  --muted: var(--color-text-secondary, #4f6472);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.vs-growth h3,
+.vs-growth h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  line-height: 1.5;
+  font-size: 16px;
+  margin: 0;
+}
+.vs-growth h2 {
+  font-size: 19px;
+}
+.vs-growth svg {
+  flex: none;
+}
+.vs-growth small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.vs-growth button,
+.vs-growth select {
+  border: 1px solid var(--line);
+  background: var(--base);
+  border-radius: 9px;
+  padding: 6px 12px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  transition: background 0.14s ease;
+}
+.vs-growth button:not(:disabled):hover,
+.vs-growth button.chosen {
+  background: color-mix(in srgb, var(--leaf) 9%, var(--base));
+  color: var(--leaf);
+  border-color: color-mix(in srgb, var(--leaf) 28%, var(--line));
+}
+.vs-growth button.primary {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: white;
+}
+.vs-growth button.primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--leaf) 88%, black);
+  color: white;
+}
+.vs-growth button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.vs-growth :focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 3px;
+}
+.vs-growth p {
+  margin: 7px 0;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.vs-line,
+.vs-actions,
+.vs-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.vs-line {
+  justify-content: space-between;
+}
+.vs-actions,
+.vs-tags {
+  margin: 10px 0 4px;
+}
+.vs-tags button {
+  border-radius: 18px;
+}
+.vs-actions.compact {
+  margin: 0;
+}
+.vs-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 24, 42, 0.4);
+  z-index: 600;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  backdrop-filter: blur(4px);
+}
+.vs-shell {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 780px);
+  height: min(90vh, 820px);
+  background: var(--base);
+  border-radius: 20px;
+  box-shadow: 0 24px 65px #06112126;
+  overflow: hidden;
+  min-width: 0;
+}
+.vs-head {
+  padding: 20px 24px 12px;
+}
+.vs-head h2 svg,
+.vs-home h3 svg {
+  color: var(--leaf);
+}
+.vs-shell nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 18px 12px;
+}
+.vs-shell nav button {
+  border-color: transparent;
+}
+.vs-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 24px 24px;
+}
+.vs-item,
+.vs-home {
+  border: 1px solid var(--line);
+  background: var(--base);
+  padding: 17px 19px;
+  border-radius: 16px;
+  margin: 12px 0;
+  box-shadow: 0 2px 6px #101e3405;
+}
+.vs-home {
+  padding: 20px 24px;
+  background: linear-gradient(114deg, color-mix(in srgb, var(--leaf) 5%, var(--base)), var(--base));
+}
+.vs-home p {
+  font-size: 15px;
+  color: var(--ink);
+}
+.vs-body > .vs-item:first-child {
+  margin-top: 0;
+}
+.vs-item h3 {
+  margin: 5px 0;
+}
+.vs-growth .vs-quote {
+  border-left: 3px solid var(--leaf);
+  padding: 8px 12px;
+  background: var(--soft);
+  border-radius: 2px 8px 8px 2px;
+  color: var(--ink);
+}
+.vs-versions {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.vs-versions summary {
+  cursor: pointer;
+  color: var(--leaf);
+  padding: 3px 0;
+}
+.vs-versions > div:not(.vs-actions) {
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+}
+.vs-source .vs-actions {
+  margin-top: 0;
+  gap: 5px;
+}
+.vs-source button {
+  font-size: 12px;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 0;
+  background: var(--soft);
+  color: var(--muted);
+}
+.vs-growth label {
+  font-size: 13px;
+  display: block;
+  margin: 14px 0 6px;
+}
+.vs-growth .vs-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.vs-growth input:not([type='checkbox']),
+.vs-growth textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 9px 11px;
+  border-radius: 9px;
+  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 5px 0;
+  resize: vertical;
+}
+.vs-growth input[type='checkbox'] {
+  accent-color: var(--leaf);
+  width: 16px;
+  height: 16px;
+}
+.vs-growth .vs-actions input:not([type='checkbox']) {
+  flex: 1 1 150px;
+}
+.vs-message,
+.vs-badge {
+  color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf) 7%, var(--base));
+  padding: 8px 22px;
+}
+.vs-badge {
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 3px 10px;
+}
+.vs-step {
+  border-left: 2px solid var(--line);
+  padding: 5px 0 1px 14px;
+  margin: 8px;
+}
+.vs-empty {
+  padding: 28px 12px;
+  text-align: center;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.vs-growth button.vs-report {
+  display: grid;
+  grid-template-columns: 85px 1fr 16px;
+  text-align: left;
+  width: 100%;
+  padding: 18px 12px;
+  margin: 12px 0;
+}
+.vs-report small {
+  color: var(--leaf);
+}
+@media (max-width: 650px) {
+  .vs-overlay {
+    padding: 6px;
+  }
+  .vs-growth .vs-body {
+    padding: 12px;
+  }
+  .vs-shell nav {
+    padding: 0 10px 10px;
+  }
+  .vs-shell nav button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .vs-shell nav svg {
+    display: none;
+  }
+}

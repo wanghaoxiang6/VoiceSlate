@@ -7,8 +7,16 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement
+    const isLocalPreview =
+      import.meta.env.DEV &&
+      (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
 
     function applyTheme(t: Theme) {
+      if (isLocalPreview) {
+        root.classList.add('dark')
+        return
+      }
+
       if (t === 'dark') {
         root.classList.add('dark')
       } else if (t === 'light') {
@@ -22,7 +30,7 @@ export function useTheme() {
 
     applyTheme(theme)
 
-    if (theme === 'system') {
+    if (!isLocalPreview && theme === 'system') {
       const mq = window.matchMedia('(prefers-color-scheme: dark)')
       const handler = (e: MediaQueryListEvent) => {
         root.classList.toggle('dark', e.matches)

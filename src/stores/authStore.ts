@@ -7,6 +7,19 @@ import { toast } from '../components/Toast'
 let sttWarningShown = false
 let llmWarningShown = false
 
+let lastAccount: string | null | undefined
+async function syncAccountContext(user: AuthUser | null, plan: 'free' | 'pro') {
+  await invoke('set_account_context', {
+    userId: user?.id ?? null,
+    plan,
+  })
+  const activeAccount=user?.id ?? null
+  if(lastAccount!==activeAccount){
+    lastAccount=activeAccount
+    window.dispatchEvent(new Event('vs-account-synced'))
+  }
+}
+
 export interface AuthUser {
   id: string
   email: string
@@ -63,12 +76,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ loading: true, error: null })
       const { data: session } = await authClient.getSession()
       if (session?.user) {
+        const user = {
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.name ?? null,
+        }
         set({
-          user: {
-            id: session.user.id,
-            email: session.user.email,
-            name: session.user.name ?? null,
-          },
+          user,
         })
         // Push saved session token to Rust for cloud providers
         const savedToken = localStorage.getItem('session_token')
@@ -77,7 +91,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             console.error('Failed to sync session token to backend:', e)
           })
         }
+        await syncAccountContext(user, 'free')
         await get().refreshSubscription()
+      } else {
+        await syncAccountContext(null, 'free')
       }
     } catch {
       // Not logged in — that's fine
@@ -111,13 +128,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw new Error(error.message ?? 'Sign in failed')
       }
       if (data?.user) {
+        const user = {
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.name ?? null,
+        }
         set({
-          user: {
-            id: data.user.id,
-            email: data.user.email,
-            name: data.user.name ?? null,
-          },
+          user,
         })
+        await syncAccountContext(user, 'free')
         await get().refreshSubscription()
       }
     } catch (e) {
@@ -132,7 +151,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signUp: async (email, password, name) => {
     set({ loading: true, error: null, emailVerificationPending: false })
     try {
-      const { error } = await authClient.signUp.email(
+      const { data, error } = await authClient.signUp.email(
         { email, password, name },
         {
           onSuccess: async (ctx) => {
@@ -147,6 +166,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         },
       )
       if (error) throw new Error(error.message ?? 'Sign up failed')
+      if (data?.user) {
+        const user = {
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.name ?? null,
+        }
+        set({
+          user,
+          emailVerificationPending: false,
+          pendingEmail: null,
+        })
+        await syncAccountContext(user, 'free')
+        await get().refreshSubscription()
+        return
+      }
       // Email verification is required — don't set user yet
       set({ emailVerificationPending: true, pendingEmail: email })
     } catch (e) {
@@ -182,6 +216,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await invoke('set_session_token', { token: '' }).catch((e: unknown) => {
         console.error('Failed to clear session token in backend:', e)
       })
+      await syncAccountContext(null, 'free')
       set({
         user: null,
         plan: 'free',
@@ -211,6 +246,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         llmTokensUsed: status.llmTokensUsed,
         llmTokensLimit: status.llmTokensLimit,
       })
+      await syncAccountContext(get().user, status.plan)
       // Clear checkout pending flag after first post-checkout refresh
       if (get().checkoutPending) {
         set({ checkoutPending: false })
@@ -249,13 +285,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         },
       })
       if (session?.user) {
+        const user = {
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.name ?? null,
+        }
         set({
-          user: {
-            id: session.user.id,
-            email: session.user.email,
-            name: session.user.name ?? null,
-          },
+          user,
         })
+        await syncAccountContext(user, 'free')
         await get().refreshSubscription()
       }
     } catch {

@@ -51,26 +51,12 @@ pub fn detect_current_app() -> AppContext {
 }
 
 pub fn is_self_app(app_name: &str) -> bool {
-    is_self_window(app_name, "")
-}
-
-pub fn is_self_window(app_name: &str, window_title: &str) -> bool {
-    let app = app_name.to_lowercase();
-    let title = window_title.to_lowercase();
-    let self_process = app.contains("opentypeless")
-        || app.contains("opentypeless-local")
-        || app.contains("voiceslate")
-        || app.contains("voiceslate-local")
-        || app.contains("open typeless");
-    let self_window_title = matches!(
-        title.trim(),
-        "voiceslate" | "voiceslate capsule" | "opentypeless" | "opentypeless capsule"
-    );
-    self_process || self_window_title
-}
-
-pub fn is_self_context(ctx: &AppContext) -> bool {
-    is_self_window(&ctx.app_name, &ctx.window_title)
+    let lowered = app_name.to_lowercase();
+    lowered.contains("opentypeless")
+        || lowered.contains("opentypeless-local")
+        || lowered.contains("voiceslate")
+        || lowered.contains("voiceslate-local")
+        || lowered.contains("open typeless")
 }
 
 #[cfg(target_os = "macos")]
@@ -119,7 +105,7 @@ fn macos_detect() -> AppContext {
 #[cfg(target_os = "windows")]
 fn windows_detect() -> AppContext {
     let current = windows_detect_raw();
-    if !is_self_context(&current) && current.window_handle != 0 {
+    if !is_self_app(&current.app_name) && current.window_handle != 0 {
         *last_external_app()
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some(current.clone());
@@ -181,7 +167,7 @@ fn windows_detect_raw() -> AppContext {
 #[cfg(target_os = "windows")]
 pub fn refresh_last_external_app() {
     let current = windows_detect_raw();
-    if !is_self_context(&current) && current.window_handle != 0 {
+    if !is_self_app(&current.app_name) && current.window_handle != 0 {
         *last_external_app()
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some(current);
@@ -199,10 +185,10 @@ pub fn focus_app_window(ctx: &AppContext) -> bool {
             SW_RESTORE, SW_SHOW,
         };
 
-        if ctx.window_handle == 0 {
-            return false;
-        }
-        let hwnd = ctx.window_handle as windows_sys::Win32::Foundation::HWND;
+        let hwnd = match resolve_window_handle(ctx) {
+            Some(hwnd) => hwnd,
+            None => return false,
+        };
         if IsWindow(hwnd) == 0 {
             return false;
         }
@@ -291,19 +277,91 @@ fn classify_app(app_name: &str) -> AppType {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::is_self_window;
+#[cfg(target_os = "windows")]
+fn resolve_window_handle(ctx: &AppContext) -> Option<windows_sys::Win32::Foundation::HWND> {
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
 
-    #[test]
-    fn detects_tauri_capsule_webview_as_self_window() {
-        assert!(is_self_window("msedgewebview2.exe", "VoiceSlate Capsule"));
-        assert!(is_self_window("msedgewebview2.exe", "VoiceSlate"));
+        if ctx.window_handle != 0 {
+            let hwnd = ctx.window_handle as windows_sys::Win32::Foundation::HWND;
+            if IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 {
+                return Some(hwnd);
+            }
+        }
+
+        if let Some(hwnd) = find_window_for_context(ctx) {
+            return Some(hwnd);
+        }
+
+        let fallback = last_external_app()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        fallback.as_ref().and_then(find_window_for_context)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn find_window_for_context(ctx: &AppContext) -> Option<windows_sys::Win32::Foundation::HWND> {
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindow, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
+        GW_OWNER,
+    };
+
+    #[derive(Default)]
+    struct SearchTarget {
+        process_id: u32,
+        app_name: String,
+        found: isize,
     }
 
-    #[test]
-    fn does_not_mark_normal_external_windows_as_self() {
-        assert!(!is_self_window("Code.exe", "main.rs - VoiceSlate-src"));
-        assert!(!is_self_window("chrome.exe", "ChatGPT"));
+    unsafe extern "system" fn enum_windows_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let search = &mut *(lparam as *mut SearchTarget);
+        if IsWindowVisible(hwnd) == 0 || GetWindowTextLengthW(hwnd) <= 0 {
+            return 1;
+        }
+        if !GetWindow(hwnd, GW_OWNER).is_null() {
+            return 1;
+        }
+
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return 1;
+        }
+
+        if search.process_id != 0 && pid != search.process_id {
+            return 1;
+        }
+
+        if search.process_id == 0 && !search.app_name.is_empty() {
+            let process_name = get_process_name(pid).unwrap_or_default();
+            if !process_name.eq_ignore_ascii_case(&search.app_name) {
+                return 1;
+            }
+        }
+
+        search.found = hwnd as isize;
+        0
+    }
+
+    let mut search = SearchTarget {
+        process_id: ctx.process_id,
+        app_name: ctx.app_name.clone(),
+        found: 0,
+    };
+
+    unsafe {
+        EnumWindows(
+            Some(enum_windows_cb),
+            &mut search as *mut SearchTarget as isize,
+        );
+    }
+
+    if search.found != 0 {
+        Some(search.found as windows_sys::Win32::Foundation::HWND)
+    } else {
+        None
     }
 }

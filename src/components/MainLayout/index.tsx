@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { spring } from '../../lib/animations'
 import { useRoute, type Route } from '../../lib/router'
+import { useAppStore } from '../../stores/appStore'
 import { AccessibilityBanner } from './AccessibilityBanner'
 
 const baseNavItems: { id: Route; labelKey: string; icon: typeof Home }[] = [
@@ -18,6 +19,8 @@ interface Props {
 export function MainLayout({ children }: Props) {
   const { route, navigate } = useRoute()
   const { t } = useTranslation()
+  const quickAnswer = useAppStore((s) => s.quickAnswer)
+  const setQuickAnswer = useAppStore((s) => s.setQuickAnswer)
 
   return (
     <div className="w-full h-full flex bg-bg-primary text-text-primary">
@@ -35,8 +38,8 @@ export function MainLayout({ children }: Props) {
               <motion.button
                 key={id}
                 onClick={() => navigate(id)}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scaleX: 1.05, scaleY: 0.95 }}
+                whileHover={{ y: -1 }}
+                whileTap={{ y: 0 }}
                 transition={spring.jellyGentle}
                 aria-label={label}
                 aria-current={active ? 'page' : undefined}
@@ -82,6 +85,25 @@ export function MainLayout({ children }: Props) {
       <main className="flex-1 min-w-0 flex flex-col">
         <AccessibilityBanner />
         <div className="flex-1 overflow-y-auto">{children}</div>
+        {quickAnswer && (
+          <div className="fixed right-6 bottom-6 z-50 w-[420px] max-w-[calc(100vw-48px)] rounded-[18px] border border-border bg-bg-primary/95 backdrop-blur-xl shadow-2xl p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[12px] uppercase tracking-wider text-text-tertiary">Quick Ask</p>
+                <p className="text-[13px] text-text-secondary mt-1">{quickAnswer.question}</p>
+              </div>
+              <button
+                onClick={() => setQuickAnswer(null)}
+                className="px-2 py-1 text-[12px] text-text-secondary hover:text-text-primary bg-transparent border-none cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="rounded-[14px] bg-bg-secondary/70 border border-border p-3 text-[13px] leading-relaxed whitespace-pre-wrap">
+              {quickAnswer.answer}
+            </div>
+          </div>
+        )}
       </main>
     </div>
   )
@@ -101,13 +123,11 @@ function NavButton({
   return (
     <motion.button
       onClick={onClick}
-      whileHover={{ scale: 1.03 }}
-      whileTap={{ scaleX: 1.05, scaleY: 0.95 }}
+      whileHover={{ y: -1 }}
+      whileTap={{ y: 0 }}
       transition={spring.jellyGentle}
       className={`flex items-center gap-2.5 w-full px-3 py-2 text-[13px] rounded-[8px] transition-colors bg-transparent border-none cursor-pointer text-left relative ${
-        active
-          ? 'text-text-primary font-medium'
-          : 'text-text-secondary hover:text-text-primary'
+        active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'
       }`}
     >
       {active && (

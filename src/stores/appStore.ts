@@ -5,6 +5,7 @@ export type PipelineState = 'idle' | 'recording' | 'transcribing' | 'polishing' 
 export type SttProvider =
   | 'volcengine-flash'
   | 'volcengine-standard'
+  | 'cloud-opus'
   | 'local-whisper'
   | 'deepgram'
   | 'assemblyai'
@@ -30,12 +31,7 @@ export type OutputMode = 'keyboard' | 'clipboard'
 export type HotkeyMode = 'hold' | 'toggle'
 export type Theme = 'light' | 'dark' | 'system'
 export type PromptMode = 'direct' | 'codex' | 'claude' | 'structured' | 'ask'
-export type PromptRole =
-  | 'default'
-  | 'software_engineer'
-  | 'product_manager'
-  | 'qa'
-  | 'researcher'
+export type PromptRole = 'default' | 'software_engineer' | 'product_manager' | 'qa' | 'researcher'
 
 export interface HistoryEntry {
   id: number
@@ -255,6 +251,8 @@ export interface AppConfig {
   stt_provider: SttProvider
   stt_api_key: string
   stt_language: string
+  stt_correction_enabled: boolean
+  stt_corrections: Array<{ from: string; to: string; enabled: boolean }>
   audio_input_device: string
   tts_provider: string
   tts_api_key: string
@@ -294,6 +292,10 @@ export interface AppConfig {
   max_recording_seconds: number
   ui_language: string
   capsule_auto_hide: boolean
+  voice_profile_enabled: boolean
+  voice_profile_inbox_dir: string
+  voice_profile_min_duration_seconds: number
+  voice_profile_min_quality_score: number
 }
 
 export type TestStatus = 'idle' | 'testing' | 'success' | 'error'
@@ -390,9 +392,11 @@ const isMac =
   typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0
 
 const defaultConfig: AppConfig = {
-  stt_provider: 'local-whisper',
-  stt_api_key: 'local-whisper',
+  stt_provider: 'cloud-opus',
+  stt_api_key: '',
   stt_language: 'multi',
+  stt_correction_enabled: false,
+  stt_corrections: [],
   audio_input_device: '',
   tts_provider: 'volcengine',
   tts_api_key: '',
@@ -410,12 +414,12 @@ const defaultConfig: AppConfig = {
   polish_enabled: true,
   translate_enabled: false,
   target_lang: 'en',
-  hotkey: isMac ? 'Alt+/' : 'F9',
+  hotkey: isMac ? 'Alt+/' : 'AltRight',
   translate_hotkey: isMac ? 'Alt+1' : 'Ctrl+Shift+1',
   prompt_hotkey: isMac ? 'Alt+2' : 'Ctrl+Shift+2',
   ask_hotkey: isMac ? 'Alt+3' : 'Ctrl+Shift+3',
   screenshot_hotkey: isMac ? 'Alt+4' : 'Ctrl+Shift+4',
-  stop_hotkey: isMac ? 'Alt+/' : 'F9',
+  stop_hotkey: isMac ? 'Alt+/' : 'AltRight',
   hotkey_mode: isMac ? 'hold' : 'toggle',
   output_mode: 'keyboard',
   selected_text_enabled: false,
@@ -432,6 +436,10 @@ const defaultConfig: AppConfig = {
   max_recording_seconds: 180,
   ui_language: 'zh',
   capsule_auto_hide: false,
+  voice_profile_enabled: false,
+  voice_profile_inbox_dir: '',
+  voice_profile_min_duration_seconds: 3,
+  voice_profile_min_quality_score: 0.65,
 }
 
 export const useAppStore = create<AppState>((set) => ({

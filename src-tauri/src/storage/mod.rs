@@ -73,13 +73,37 @@ pub struct AppConfig {
     pub max_recording_seconds: u32,
     pub ui_language: String,
     pub capsule_auto_hide: bool,
+    pub stt_correction_enabled: bool,
+    pub stt_corrections: Vec<SttCorrection>,
+    pub voice_profile_enabled: bool,
+    pub voice_profile_inbox_dir: String,
+    pub voice_profile_min_duration_seconds: f32,
+    pub voice_profile_min_quality_score: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct SttCorrection {
+    pub from: String,
+    pub to: String,
+    pub enabled: bool,
+}
+
+impl Default for SttCorrection {
+    fn default() -> Self {
+        Self {
+            from: String::new(),
+            to: String::new(),
+            enabled: true,
+        }
+    }
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            stt_provider: "local-whisper".to_string(),
-            stt_api_key: "local-whisper".to_string(),
+            stt_provider: "cloud-opus".to_string(),
+            stt_api_key: String::new(),
             stt_language: "multi".to_string(),
             audio_input_device: String::new(),
             tts_provider: "volcengine".to_string(),
@@ -101,7 +125,7 @@ impl Default for AppConfig {
             #[cfg(target_os = "macos")]
             hotkey: "Alt+/".to_string(),
             #[cfg(not(target_os = "macos"))]
-            hotkey: "F9".to_string(),
+            hotkey: "AltRight".to_string(),
             #[cfg(target_os = "macos")]
             translate_hotkey: "Alt+1".to_string(),
             #[cfg(not(target_os = "macos"))]
@@ -121,7 +145,7 @@ impl Default for AppConfig {
             #[cfg(target_os = "macos")]
             stop_hotkey: "Alt+/".to_string(),
             #[cfg(not(target_os = "macos"))]
-            stop_hotkey: "F9".to_string(),
+            stop_hotkey: "AltRight".to_string(),
             #[cfg(target_os = "macos")]
             hotkey_mode: "hold".to_string(),
             #[cfg(not(target_os = "macos"))]
@@ -141,6 +165,12 @@ impl Default for AppConfig {
             max_recording_seconds: 180,
             ui_language: "zh".to_string(),
             capsule_auto_hide: false,
+            stt_correction_enabled: false,
+            stt_corrections: Vec::new(),
+            voice_profile_enabled: false,
+            voice_profile_inbox_dir: String::new(),
+            voice_profile_min_duration_seconds: 3.0,
+            voice_profile_min_quality_score: 0.65,
         }
     }
 }
@@ -253,7 +283,7 @@ impl ConfigManager {
     }
 
     pub async fn resolve_stt_api_key(&self, provider: &str, candidate: &str) -> Option<String> {
-        if provider == "local-whisper" || provider == "cloud" {
+        if matches!(provider, "local-whisper" | "cloud-opus" | "cloud") {
             return None;
         }
 
@@ -262,7 +292,9 @@ impl ConfigManager {
         }
 
         if let Ok(current) = self.load().await {
-            if stt_key_is_real(&current.stt_api_key) {
+            if stt_provider_key_is_compatible(provider, &current.stt_provider)
+                && stt_key_is_real(&current.stt_api_key)
+            {
                 return Some(current.stt_api_key.trim().to_string());
             }
         }
@@ -306,6 +338,12 @@ fn config_from_store_value(value: serde_json::Value) -> Option<AppConfig> {
         }
     }
 
+    // 主分支的旧设置只有一个录音键，升级后同一个按键仍能停止录音。
+    if !object.contains_key("stop_hotkey") {
+        if let Some(key) = object.get("hotkey").and_then(|key| key.as_str()) {
+            merged_object.insert("stop_hotkey".to_owned(), key.into());
+        }
+    }
     let mut config =
         serde_json::from_value::<AppConfig>(serde_json::Value::Object(merged_object)).ok()?;
     normalize_loaded_config(&mut config);
@@ -313,15 +351,7 @@ fn config_from_store_value(value: serde_json::Value) -> Option<AppConfig> {
 }
 
 fn json_value_compatible(expected: &serde_json::Value, candidate: &serde_json::Value) -> bool {
-    match (expected, candidate) {
-        (serde_json::Value::String(_), serde_json::Value::String(_)) => true,
-        (serde_json::Value::Bool(_), serde_json::Value::Bool(_)) => true,
-        (serde_json::Value::Number(_), serde_json::Value::Number(_)) => true,
-        (serde_json::Value::Array(_), serde_json::Value::Array(_)) => true,
-        (serde_json::Value::Object(_), serde_json::Value::Object(_)) => true,
-        (serde_json::Value::Null, serde_json::Value::Null) => true,
-        _ => false,
-    }
+    std::mem::discriminant(expected) == std::mem::discriminant(candidate)
 }
 
 fn normalize_loaded_config(config: &mut AppConfig) {
@@ -392,7 +422,10 @@ fn normalize_loaded_config(config: &mut AppConfig) {
 fn config_needs_legacy_migration(config: &AppConfig) -> bool {
     let missing_llm = config.llm_api_key.trim().is_empty();
     let placeholder_stt = config.stt_api_key.trim().eq("local-whisper");
-    let needs_stt_key = config.stt_provider != "local-whisper" && config.stt_provider != "cloud";
+    let needs_stt_key = !matches!(
+        config.stt_provider.as_str(),
+        "local-whisper" | "cloud-opus" | "cloud"
+    );
     let missing_stt = needs_stt_key && (config.stt_api_key.trim().is_empty() || placeholder_stt);
     let default_local_stt = config.stt_provider == "local-whisper" && placeholder_stt;
     let missing_device = config.audio_input_device.trim().is_empty();
@@ -515,6 +548,18 @@ pub struct UpsertMemoryInput {
     pub confidence: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SttCorrectionSuggestion {
+    pub id: i64,
+    pub wrong_text: String,
+    pub correct_text: String,
+    pub source_count: i64,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub last_seen_at: String,
+}
+
 pub struct HistoryStore {
     path: PathBuf,
     conn: Mutex<Connection>,
@@ -603,7 +648,25 @@ impl HistoryStore {
         ensure_history_column(&conn, "voice_match_status", "TEXT")?;
         ensure_memory_entries_column(&conn, "account_user_id", "TEXT")?;
         growth::init(&conn)?;
-        Ok(Self { path:db_path,
+        // 从当前使用者仍保留的原记录生成建议，删除记录后不再显示对应内容。
+        ensure_history_column(&conn, "stt_review", "TEXT")?;
+        // 旧库的待确认项只关联到仍在的同一条历史，已忽略的修改不重新提醒。
+        if conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='stt_correction_suggestions')", [], |row| row.get::<_, bool>(0))? {
+            conn.execute_batch("UPDATE history SET stt_review='pending'
+                WHERE corrected_text IS NOT NULL AND stt_review IS NULL AND account_user_id IS NULL
+                AND EXISTS(SELECT 1 FROM stt_correction_suggestions s WHERE s.status='pending'
+                    AND s.correct_text=history.corrected_text
+                    AND s.wrong_text IN (trim(history.raw_text),trim(history.polished_text)));")?;
+        }
+        conn.execute_batch(
+            "CREATE TEMP VIEW review_candidates AS
+            SELECT id, CASE WHEN trim(polished_text) != '' AND trim(polished_text) != corrected_text
+                THEN trim(polished_text) ELSE trim(raw_text) END AS wrong_text,
+                corrected_text AS correct_text, corrected_at, stt_review
+            FROM eligible WHERE corrected_text IS NOT NULL AND corrected_at IS NOT NULL;",
+        )?;
+        Ok(Self {
+            path: db_path,
             conn: Mutex::new(conn),
         })
     }
@@ -621,9 +684,14 @@ impl HistoryStore {
         voice_match_status: Option<&str>,
     ) -> Result<()> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
-        if !growth::matches_user(&conn,account_user_id)? { anyhow::bail!("使用者已切换，本次没有保存"); }
-        let Some(participate)=growth::participation(&conn,&entry.app_name,learning_eligible)? else {return Ok(())};
-        let tx=conn.unchecked_transaction()?;
+        if !growth::matches_user(&conn, account_user_id)? {
+            anyhow::bail!("使用者已切换，本次没有保存");
+        }
+        let Some(participate) = growth::participation(&conn, &entry.app_name, learning_eligible)?
+        else {
+            return Ok(());
+        };
+        let tx = conn.unchecked_transaction()?;
         tx.execute(
             "INSERT INTO history (
                 created_at,
@@ -657,7 +725,9 @@ impl HistoryStore {
                 entry.prompt_mode,
                 account_user_id,
                 if learning_eligible { 1 } else { 0 },
-                voice_match_status, uuid::Uuid::new_v4().to_string(),participate,
+                voice_match_status,
+                uuid::Uuid::new_v4().to_string(),
+                participate,
             ],
         )?;
 
@@ -666,33 +736,53 @@ impl HistoryStore {
         Ok(())
     }
 
-    pub async fn list(&self,limit:u32,offset:u32)->Result<Vec<HistoryEntry>>{
-        self.list_filtered(limit,offset,None,None).await
+    pub async fn list(&self, limit: u32, offset: u32) -> Result<Vec<HistoryEntry>> {
+        self.list_filtered(limit, offset, None, None).await
     }
 
-    pub async fn list_filtered(&self,limit:u32,offset:u32,start_date:Option<&str>,end_date:Option<&str>)->Result<Vec<HistoryEntry>>{
+    pub async fn list_filtered(
+        &self,
+        limit: u32,
+        offset: u32,
+        start_date: Option<&str>,
+        end_date: Option<&str>,
+    ) -> Result<Vec<HistoryEntry>> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         fetch_history_rows(&conn,"SELECT id,created_at,app_name,app_type,raw_text,polished_text,corrected_text,corrected_at,language,duration_ms,stt_provider,llm_provider,prompt_mode FROM mine
          WHERE (?1 IS NULL OR substr(created_at,1,10)>=?1) AND (?2 IS NULL OR substr(created_at,1,10)<=?2)
          ORDER BY id DESC LIMIT ?3 OFFSET ?4",rusqlite::params![start_date,end_date,limit,offset])
     }
 
-    pub async fn search(&self,query:&str,limit:u32,start_date:Option<&str>,end_date:Option<&str>)->Result<Vec<HistoryEntry>>{
-        let q=query.trim();
-        if q.is_empty(){return self.list_filtered(limit,0,start_date,end_date).await;}
+    pub async fn search(
+        &self,
+        query: &str,
+        limit: u32,
+        start_date: Option<&str>,
+        end_date: Option<&str>,
+    ) -> Result<Vec<HistoryEntry>> {
+        let q = query.trim();
+        if q.is_empty() {
+            return self.list_filtered(limit, 0, start_date, end_date).await;
+        }
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let sql="SELECT id,created_at,app_name,app_type,raw_text,polished_text,corrected_text,corrected_at,language,duration_ms,stt_provider,llm_provider,prompt_mode FROM mine
         WHERE (?1 IS NULL OR substr(created_at,1,10)>=?1) AND (?2 IS NULL OR substr(created_at,1,10)<=?2)";
         let rows=fetch_history_rows(&conn,&format!("{sql} AND instr(lower(raw_text||char(10)||polished_text||char(10)||coalesce(corrected_text,'')||char(10)||app_name),lower(?3))>0 ORDER BY id DESC LIMIT ?4"),rusqlite::params![start_date,end_date,q,limit])?;
-        if !rows.is_empty(){return Ok(rows);}
-        let all=fetch_history_rows(&conn,&format!("{sql} ORDER BY id DESC"),rusqlite::params![start_date,end_date])?;
+        if !rows.is_empty() {
+            return Ok(rows);
+        }
+        let all = fetch_history_rows(
+            &conn,
+            &format!("{sql} ORDER BY id DESC"),
+            rusqlite::params![start_date, end_date],
+        )?;
         drop(conn);
-        search_history_entries(&all,q,limit as usize)
+        search_history_entries(&all, q, limit as usize)
     }
 
     pub async fn update_correction(&self, id: i64, corrected_text: Option<&str>) -> Result<()> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
-        let tx=conn.unchecked_transaction()?;
+        let tx = conn.unchecked_transaction()?;
         let normalized = corrected_text
             .map(str::trim)
             .filter(|text| !text.is_empty());
@@ -700,12 +790,12 @@ impl HistoryStore {
         if let Some(text) = normalized {
             let corrected_at = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
             tx.execute(
-                "UPDATE history SET corrected_text = ?1, corrected_at = ?2 WHERE id = ?3 AND id IN (SELECT id FROM mine)",
+                "UPDATE history SET corrected_text = ?1, corrected_at = ?2, stt_review = 'pending' WHERE id = ?3 AND id IN (SELECT id FROM mine)",
                 rusqlite::params![text, corrected_at, id],
             )?;
         } else {
             tx.execute(
-                "UPDATE history SET corrected_text = NULL, corrected_at = NULL WHERE id = ?1 AND id IN (SELECT id FROM mine)",
+                "UPDATE history SET corrected_text = NULL, corrected_at = NULL, stt_review = NULL WHERE id = ?1 AND id IN (SELECT id FROM mine)",
                 rusqlite::params![id],
             )?;
         }
@@ -715,13 +805,65 @@ impl HistoryStore {
         Ok(())
     }
 
+    pub async fn list_stt_correction_suggestions(
+        &self,
+        min_count: i64,
+        limit: u32,
+    ) -> Result<Vec<SttCorrectionSuggestion>> {
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT max(id), wrong_text, correct_text, count(*), 'pending',
+                    min(corrected_at), max(corrected_at), max(corrected_at)
+             FROM review_candidates
+             WHERE stt_review='pending' AND wrong_text != correct_text
+             AND length(wrong_text) BETWEEN 1 AND 800 AND length(correct_text) BETWEEN 1 AND 800
+             GROUP BY wrong_text, correct_text HAVING count(*) >= ?1
+             ORDER BY count(*) DESC, max(corrected_at) DESC
+             LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![min_count.max(1), limit], |row| {
+            Ok(SttCorrectionSuggestion {
+                id: row.get(0)?,
+                wrong_text: row.get(1)?,
+                correct_text: row.get(2)?,
+                source_count: row.get(3)?,
+                status: row.get(4)?,
+                created_at: row.get(5)?,
+                updated_at: row.get(6)?,
+                last_seen_at: row.get(7)?,
+            })
+        })?;
+        let mut suggestions = Vec::new();
+        for row in rows {
+            suggestions.push(row?);
+        }
+        Ok(suggestions)
+    }
+
+    pub async fn mark_stt_correction_suggestion(&self, id: i64, status: &str) -> Result<()> {
+        let normalized = match status {
+            "accepted" | "ignored" | "pending" => status,
+            _ => "ignored",
+        };
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        conn.execute(
+            "UPDATE history SET stt_review=?1 WHERE id IN (
+                SELECT a.id FROM review_candidates a JOIN review_candidates b
+                ON a.wrong_text=b.wrong_text AND a.correct_text=b.correct_text
+                WHERE b.id=?2 AND a.stt_review='pending')",
+            rusqlite::params![normalized, id],
+        )?;
+        Ok(())
+    }
+
     pub async fn stats(&self) -> Result<HistoryStats> {
         const TYPING_CHARS_PER_MINUTE: f64 = 75.0;
 
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
-        let who=growth::owner(&conn)?;
+        let who = growth::owner(&conn)?;
         drop(conn);
-        let conn=Connection::open_with_flags(&self.path,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let conn =
+            Connection::open_with_flags(&self.path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let mut stmt = conn.prepare(
             "SELECT raw_text, polished_text, corrected_text, duration_ms, created_at, stt_provider, llm_provider, prompt_mode FROM history WHERE account_user_id IS ?1",
         )?;
@@ -817,7 +959,7 @@ impl HistoryStore {
         end_date: Option<&str>,
     ) -> Result<CorpusInsights> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
-        let me=growth::owner(&conn)?;
+        let me = growth::owner(&conn)?;
         let has_range = start_date
             .map(str::trim)
             .filter(|value| !value.is_empty())
@@ -828,13 +970,13 @@ impl HistoryStore {
                 .is_some();
 
         if has_range {
-            let all_entries = fetch_history_entries(&conn,None)?;
+            let all_entries = fetch_history_entries(&conn, None)?;
             drop(conn);
             let filtered = corpus::filtered_entries(&all_entries, start_date, end_date);
             return Ok(corpus::insights_from_entries(&filtered));
         }
 
-        let all_entries = fetch_history_entries(&conn,None)?;
+        let all_entries = fetch_history_entries(&conn, None)?;
         let snapshot = history_snapshot(&conn)?;
         let mut state = load_corpus_state(&conn)?.unwrap_or_default();
 
@@ -854,7 +996,11 @@ impl HistoryStore {
             state = CorpusLearningState::default();
             state.ingest_entries(&all_entries);
         } else if snapshot.latest_id > state.last_processed_id {
-            let entries:Vec<_> = all_entries.iter().filter(|v|v.id>state.last_processed_id).cloned().collect();
+            let entries: Vec<_> = all_entries
+                .iter()
+                .filter(|v| v.id > state.last_processed_id)
+                .cloned()
+                .collect();
             if !entries.is_empty() {
                 state.ingest_entries(&entries);
             }
@@ -867,9 +1013,15 @@ impl HistoryStore {
         state.total_entries = snapshot.entry_count;
         state.last_refreshed_at = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
 
-        let conn=self.conn.lock().unwrap_or_else(|e|e.into_inner());
-        let check=history_snapshot(&conn)?;
-        anyhow::ensure!(me==growth::owner(&conn)? && snapshot.latest_id==check.latest_id && snapshot.entry_count==check.entry_count && snapshot.last_correction_at==check.last_correction_at,"记录已更新，请重新打开分析");
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        let check = history_snapshot(&conn)?;
+        anyhow::ensure!(
+            me == growth::owner(&conn)?
+                && snapshot.latest_id == check.latest_id
+                && snapshot.entry_count == check.entry_count
+                && snapshot.last_correction_at == check.last_correction_at,
+            "记录已更新，请重新打开分析"
+        );
         save_corpus_state(&conn, &state)?;
         drop(conn);
         Ok(crate::corpus::enrich_insights_with_entries(
@@ -1553,7 +1705,7 @@ fn upsert_memory_seed(
             origin = excluded.origin,
             account_user_id = excluded.account_user_id",
         rusqlite::params![
-            format!("{}:{}",account_user_id.unwrap_or("local"), seed.stable_key),
+            format!("{}:{}", account_user_id.unwrap_or("local"), seed.stable_key),
             serde_json::to_string(&seed.memory_type)?,
             seed.source,
             seed.summary,
@@ -2131,7 +2283,7 @@ fn estimate_stt_cost_cny(duration_ms: i64, provider: &Option<String>) -> f64 {
     let rate = match provider.as_deref() {
         Some("volcengine-flash") => 4.5,
         Some("volcengine-standard") => 2.3,
-        Some("local-whisper") => 0.0,
+        Some("local-whisper" | "cloud-opus") => 0.0,
         _ => 0.0,
     };
     hours * rate
@@ -2304,8 +2456,30 @@ mod tests {
     }
 
     #[test]
+    fn legacy_single_hotkey_remains_the_stop_key() {
+        let cfg = config_from_store_value(serde_json::json!({"hotkey":"F7", "stt_provider":"cloud-opus", "stt_corrections":[{"from":"语因","to":"语音","enabled":true}]})).unwrap();
+        assert_eq!(cfg.hotkey, "F7");
+        assert_eq!(cfg.stop_hotkey, "F7");
+        assert_eq!(cfg.stt_corrections.len(), 1);
+        let cfg =
+            config_from_store_value(serde_json::json!({"hotkey":"F7","stop_hotkey":"F9"})).unwrap();
+        assert_eq!(cfg.stop_hotkey, "F9");
+    }
+
+    #[test]
+    fn legacy_config_does_not_change_cloud_opus_route() {
+        let current = AppConfig::default();
+        let merged = merge_legacy_config(&current, &legacy_cloud_config()).unwrap();
+        assert_eq!(merged.stt_provider, "cloud-opus");
+        assert!(merged.stt_api_key.is_empty());
+    }
+
+    #[test]
     fn merge_legacy_repairs_default_local_stt() {
         let mut current = AppConfig::default();
+        // 旧版的本地识别占位值与新版默认云端入口分开验证。
+        current.stt_provider = "local-whisper".into();
+        current.stt_api_key = "local-whisper".into();
         current.auto_intent_enabled = true;
         current.max_recording_seconds = 180;
         let legacy = legacy_cloud_config();

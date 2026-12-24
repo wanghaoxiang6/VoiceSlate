@@ -37,9 +37,7 @@ export function PetSpeechBubble({
     return <FloatingStatus label="正在朗读" mode="speaking" />
   }
 
-  const text =
-    latestAiMessage?.text ||
-    '我在听。下一步：点我或按 F9，说一个你想做的小程序。'
+  const text = latestAiMessage?.text || '我在听。下一步：点我或按 F9，说一个你想做的小程序。'
 
   return (
     <div className="pointer-events-auto relative max-w-[320px] rounded-[28px] border border-[#d8e3ef] bg-[#fffdf6] p-4 text-[#102033]">
@@ -56,9 +54,7 @@ export function PetSpeechBubble({
           compact ? 'text-[14px] leading-6' : 'text-[15px] leading-7'
         }`}
       >
-        {promptReady
-          ? '准备好了，我整理成了一个可以给 AI 的任务。'
-          : text}
+        {promptReady ? '准备好了，我整理成了一个可以给 AI 的任务。' : text}
       </div>
 
       {promptReady && prompt ? (
@@ -104,13 +100,7 @@ export function PetSpeechBubble({
   )
 }
 
-function FloatingStatus({
-  label,
-  mode,
-}: {
-  label: string
-  mode: 'thinking' | 'speaking'
-}) {
+function FloatingStatus({ label, mode }: { label: string; mode: 'thinking' | 'speaking' }) {
   return (
     <div className="pointer-events-none flex min-w-[210px] justify-center rounded-full border border-[#d8e3ef] bg-white px-5 py-3 text-[13px] font-black text-[#19324a]">
       <span className="mr-3 inline-flex items-center gap-1.5">

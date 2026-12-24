@@ -73,7 +73,8 @@ function normalizeConfig(config: AppConfig): AppConfig {
       navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+4' : 'Ctrl+Shift+4'
   }
   if (!next.stop_hotkey) {
-    next.stop_hotkey = navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+/' : 'F9'
+    next.stop_hotkey =
+      navigator.platform.toUpperCase().indexOf('MAC') >= 0 ? 'Alt+/' : next.hotkey || 'AltRight'
   }
   if (typeof next.auto_intent_enabled !== 'boolean') {
     next.auto_intent_enabled = false
@@ -220,21 +221,29 @@ function MainApp() {
 
   const user = useAuthStore((s) => s.user)
   const [scopeVersion, bumpScope] = useState(0)
-  useEffect(()=>{
-    let active=true
-    let seq=0
-    const sync=()=>{
-      const current=++seq
+  useEffect(() => {
+    let active = true
+    let seq = 0
+    const sync = () => {
+      const current = ++seq
       setHistory([])
       setHistoryStats(useAppStore.getInitialState().historyStats)
-      bumpScope(v=>v+1)
-      void Promise.all([getHistory(200,0),getHistoryStats()]).then(([h,stats])=>{
-        if(active&&seq===current){setHistory(h);setHistoryStats(stats)}
-      }).catch(()=>{})
+      bumpScope((v) => v + 1)
+      void Promise.all([getHistory(200, 0), getHistoryStats()])
+        .then(([h, stats]) => {
+          if (active && seq === current) {
+            setHistory(h)
+            setHistoryStats(stats)
+          }
+        })
+        .catch(() => {})
     }
-    window.addEventListener('vs-account-synced',sync)
-    return ()=>{active=false;window.removeEventListener('vs-account-synced',sync)}
-  },[setHistory,setHistoryStats])
+    window.addEventListener('vs-account-synced', sync)
+    return () => {
+      active = false
+      window.removeEventListener('vs-account-synced', sync)
+    }
+  }, [setHistory, setHistoryStats])
 
   useEffect(() => {
     if (!loaded || !user) return

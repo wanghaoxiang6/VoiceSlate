@@ -127,23 +127,36 @@ impl VoiceResampler {
             let pi = std::f64::consts::PI;
             for (i, tap) in taps.iter_mut().enumerate() {
                 let x = i as f64 - 31.0;
-                let value = if i == 31 { 2.0 * cutoff } else {
+                let value = if i == 31 {
+                    2.0 * cutoff
+                } else {
                     (2.0 * pi * cutoff * x).sin() / (pi * x)
                 };
                 *tap = (value * (0.54 - 0.46 * (2.0 * pi * i as f64 / 62.0).cos())) as f32;
             }
             let sum: f32 = taps.iter().sum();
-            for tap in &mut taps { *tap /= sum; }
+            for tap in &mut taps {
+                *tap /= sum;
+            }
         } else {
             taps[0] = 1.0;
         }
-        Self { input: from.max(1) as u64, output: to.max(1) as u64, phase: 0,
-            taps, past: [0.0; 64], head: 0 }
+        Self {
+            input: from.max(1) as u64,
+            output: to.max(1) as u64,
+            phase: 0,
+            taps,
+            past: [0.0; 64],
+            head: 0,
+        }
     }
 
     fn process(&mut self, samples: &[f32]) -> Vec<f32> {
-        if self.input == self.output { return samples.to_vec(); }
-        let mut out = Vec::with_capacity((samples.len() as u64 * self.output / self.input) as usize + 1);
+        if self.input == self.output {
+            return samples.to_vec();
+        }
+        let mut out =
+            Vec::with_capacity((samples.len() as u64 * self.output / self.input) as usize + 1);
         for &sample in samples {
             self.head = (self.head + 63) & 63;
             self.past[self.head] = sample;
@@ -167,7 +180,9 @@ impl VoiceResampler {
 // 只有成功发送才从缓存移除。队列暂满时留到下一次回调。
 fn forward_ready(buf: &mut Vec<i16>, size: usize, sender: &mpsc::Sender<Vec<u8>>) {
     while buf.len() >= size {
-        let Ok(slot) = sender.try_reserve() else { break };
+        let Ok(slot) = sender.try_reserve() else {
+            break;
+        };
         let bytes = buf.drain(..size).flat_map(i16::to_le_bytes).collect();
         slot.send(bytes);
     }
@@ -287,7 +302,9 @@ where
     Ok(device.build_input_stream(
         stream_config,
         move |data: &[T], _: &cpal::InputCallbackInfo| {
-            if data.is_empty() { return; }
+            if data.is_empty() {
+                return;
+            }
             let data = samples_to_f32(data);
             let rms = (data.iter().map(|s| s * s).sum::<f32>() / data.len() as f32).sqrt();
             if let Ok(mut v) = volume.lock() {
@@ -560,7 +577,9 @@ fn run_capture(
     let tail = std::mem::take(&mut *buffer.lock().unwrap_or_else(|e| e.into_inner()));
     for part in tail.chunks(samples_per_chunk) {
         let bytes = part.iter().flat_map(|v| v.to_le_bytes()).collect();
-        if sender.blocking_send(bytes).is_err() { break; }
+        if sender.blocking_send(bytes).is_err() {
+            break;
+        }
     }
     *state.lock().unwrap_or_else(|e| e.into_inner()) = CaptureState::Idle;
     tracing::info!("Audio capture stopped");

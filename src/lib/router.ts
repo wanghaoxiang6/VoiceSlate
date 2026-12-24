@@ -1,10 +1,22 @@
 import { useState, useEffect, useCallback } from 'react'
 
-export type Route = 'home' | 'settings' | 'history' | 'upgrade' | 'account' | 'experiments/child-slot'
+export type Route =
+  | 'home'
+  | 'settings'
+  | 'history'
+  | 'upgrade'
+  | 'account'
+  | 'experiments/child-slot'
 
 function parseHash(): Route {
   const hash = window.location.hash.replace('#/', '')
-  if (hash === 'settings' || hash === 'history' || hash === 'upgrade' || hash === 'account' || hash === 'experiments/child-slot')
+  if (
+    hash === 'settings' ||
+    hash === 'history' ||
+    hash === 'upgrade' ||
+    hash === 'account' ||
+    hash === 'experiments/child-slot'
+  )
     return hash
   return 'home'
 }

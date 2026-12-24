@@ -78,7 +78,7 @@ function normalizeStandaloneCommand(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[。．\.!！?？,，;；:：、~～]+$/g, '')
+    .replace(/[。．.!！?？,，;；:：、~～]+$/g, '')
     .trim()
 }
 
@@ -119,8 +119,7 @@ export function detectCommandIntent(
     ) ||
       (/^(生成|写|改写|整理|转换|帮我把|请帮我把)/.test(lowered) &&
         /(prompt|提示词)/.test(lowered)) ||
-      (/(帮我写|请帮我写|帮我生成|请生成)/.test(lowered) &&
-        /(prompt|提示词)/.test(lowered)))
+      (/(帮我写|请帮我写|帮我生成|请生成)/.test(lowered) && /(prompt|提示词)/.test(lowered)))
   ) {
     return 'prompt'
   }

@@ -159,9 +159,14 @@ fn snapshot_integrity() -> Result<()> {
     assert!(open(&b, &uid()).is_err());
     b[38] ^= 1;
     assert!(open(&b, &pass).is_err());
-    automatic(&c, &d.0, false)?;
-    assert_eq!(files(&d.0, "guest")?.len(), 1);
-    let raw = open(&fs::read(&files(&d.0, "guest")?[0])?, "")?;
+    #[cfg(windows)]
+    let raw = {
+        automatic(&c, &d.0, false)?;
+        assert_eq!(files(&d.0, "guest")?.len(), 1);
+        open(&fs::read(&files(&d.0, "guest")?[0])?, "")?
+    };
+    #[cfg(not(windows))]
+    let raw = plain;
     let d2 = Sandbox::new();
     let s2 = d2.store();
     let other = s2.conn.lock().unwrap();
@@ -187,11 +192,14 @@ fn legacy_migration_retry() -> Result<()> {
         c.execute_batch("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT,app_name TEXT,app_type TEXT,raw_text TEXT,polished_text TEXT,language TEXT,duration_ms INTEGER);
  INSERT INTO history VALUES(1,'2026-03-01','Example','chat','首次','整理',NULL,NULL);")?;
     }
-    let backupdir = d.0.join("growth-backups");
-    fs::write(&backupdir, b"test")?;
-    assert!(prepare(&d.0).is_err());
-    assert!(!d.0.join("voiceslate-growth.db").exists());
-    fs::remove_file(&backupdir)?;
+    #[cfg(windows)]
+    {
+        let backupdir = d.0.join("growth-backups");
+        fs::write(&backupdir, b"test")?;
+        assert!(prepare(&d.0).is_err());
+        assert!(!d.0.join("voiceslate-growth.db").exists());
+        fs::remove_file(&backupdir)?;
+    }
     let upgraded = prepare(&d.0)?;
     assert_eq!(prepare(&d.0)?, upgraded);
     let s = HistoryStore::new(upgraded)?;
@@ -271,6 +279,7 @@ fn home_limits_and_pause_survive_restart() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 #[test]
 fn maintenance_keeps_seven_distinct_days_and_excludes_deleted() -> Result<()> {
     let d = Sandbox::new();
@@ -349,4 +358,84 @@ fn ordinary_voice_private_and_consent() -> Result<()> {
         assert_eq!(s.list(200, 0).await.unwrap().len(), 2);
     });
     Ok(())
+}
+
+#[tokio::test]
+async fn corrections_follow_their_source_and_require_confirmation() {
+    let tmp = Sandbox::new();
+    let store = tmp.store();
+    add(&store.conn.lock().unwrap(), "测试原文", 0);
+    store
+        .update_correction(1, Some("修正后的文字"))
+        .await
+        .unwrap();
+    let items = store.list_stt_correction_suggestions(1, 10).await.unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].status, "pending");
+    let switch = |owner: &str| {
+        store
+            .conn
+            .lock()
+            .unwrap()
+            .execute("UPDATE active_owner SET owner=?1", [owner])
+            .unwrap();
+    };
+    switch("u:test");
+    assert!(store
+        .list_stt_correction_suggestions(1, 10)
+        .await
+        .unwrap()
+        .is_empty());
+    switch("guest");
+    store
+        .mark_stt_correction_suggestion(items[0].id, "ignored")
+        .await
+        .unwrap();
+    assert!(store
+        .list_stt_correction_suggestions(1, 10)
+        .await
+        .unwrap()
+        .is_empty());
+    store.update_correction(1, Some("再次修正")).await.unwrap();
+    assert_eq!(
+        store
+            .list_stt_correction_suggestions(1, 10)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    store
+        .conn
+        .lock()
+        .unwrap()
+        .execute("DELETE FROM history WHERE id=1", [])
+        .unwrap();
+    assert!(store
+        .list_stt_correction_suggestions(1, 10)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn stable_config_loads_without_opt_in_or_losing_shortcuts() {
+    let config: crate::storage::AppConfig = serde_json::from_str("{}").unwrap();
+    assert_eq!(config.stt_provider, "cloud-opus");
+    assert!(config.stt_api_key.is_empty() && config.llm_api_key.is_empty());
+    assert!(
+        !config.voice_profile_enabled
+            && !config.stt_correction_enabled
+            && !config.capsule_auto_hide
+    );
+    #[cfg(target_os = "windows")]
+    assert_eq!(
+        (
+            config.hotkey.as_str(),
+            config.stop_hotkey.as_str(),
+            config.hotkey_mode.as_str(),
+            config.output_mode.as_str()
+        ),
+        ("AltRight", "AltRight", "toggle", "keyboard")
+    );
 }

@@ -75,7 +75,12 @@ impl WhisperCompatProvider {
 #[async_trait]
 impl SttProvider for WhisperCompatProvider {
     async fn connect(&mut self, config: &SttConfig) -> Result<()> {
-        if config.api_key.is_empty() {
+        if config.api_key.is_empty()
+            && !self
+                .provider_config
+                .endpoint
+                .starts_with("http://127.0.0.1:")
+        {
             anyhow::bail!("{} API key is empty", self.provider_config.provider_name);
         }
         self.stt_config = Some(config.clone());
@@ -99,7 +104,7 @@ impl SttProvider for WhisperCompatProvider {
     }
 
     async fn recv_transcript(&mut self) -> Result<Option<TranscriptEvent>> {
-        // File-based — transcription happens in disconnect().
+        // 文件识别在停止时返回结果，等待期间避免空转。
         std::future::pending::<()>().await;
         Ok(None)
     }
@@ -156,32 +161,19 @@ impl SttProvider for WhisperCompatProvider {
             .send()
             .await?;
 
-        let status = resp.status();
-        let body = resp.text().await?;
-
-        if !status.is_success() {
-            // Truncate at a valid UTF-8 char boundary to avoid panic on multi-byte chars
-            let truncate_at = body
-                .char_indices()
-                .take_while(|&(i, _)| i < 200)
-                .last()
-                .map(|(i, c)| i + c.len_utf8())
-                .unwrap_or(body.len());
-            let sanitized = &body[..truncate_at];
-            tracing::error!(
-                "{} HTTP {}: {}",
-                self.provider_config.provider_name,
-                status,
-                sanitized
-            );
-            anyhow::bail!(
-                "{} error ({}): {}",
-                self.provider_config.provider_name,
-                status,
-                sanitized
-            );
+        if let Err(error) = resp.error_for_status_ref() {
+            let status = resp.status().as_u16();
+            let message = resp.text().await.unwrap_or_default().to_lowercase();
+            if matches!(status, 401 | 403)
+                || message.contains("key is not configured")
+                || message.contains("invalid access key")
+            {
+                anyhow::bail!("语音服务未配置或凭据无效，请在设置中确认语音识别服务");
+            }
+            // 保留原有状态码，网络错误可以让使用者选择重试本次录音。
+            return Err(error.into());
         }
-
+        let body = resp.text().await?;
         let v: serde_json::Value = serde_json::from_str(&body)?;
         let text = v["text"].as_str().unwrap_or("").trim().to_string();
 

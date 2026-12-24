@@ -38,7 +38,7 @@ export function AboutPane() {
             <button
               key={lang.code}
               onClick={() => handleSelectLanguage(lang.code)}
-            className={`jelly-btn cursor-pointer rounded-[8px] border px-4 py-3 text-[13px] transition-all ${
+              className={`jelly-btn cursor-pointer rounded-[8px] border px-4 py-3 text-[13px] transition-all ${
                 currentLang === lang.code
                   ? 'border-accent bg-accent/10 font-medium text-accent'
                   : 'border-border bg-bg-secondary text-text-primary hover:border-text-tertiary'

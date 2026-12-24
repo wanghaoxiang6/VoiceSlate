@@ -120,15 +120,24 @@ export function ScreenshotOverlay() {
     }
   }
 
-  const finishSelection = async (nextSelection: { x: number; y: number; width: number; height: number }) => {
+  const finishSelection = async (nextSelection: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }) => {
     if (busy) return
     setBusy(true)
     try {
       const rect = rootRef.current?.getBoundingClientRect()
       const scaleX =
-        armedViewport && rect && rect.width > 0 ? armedViewport.width / rect.width : window.devicePixelRatio || 1
+        armedViewport && rect && rect.width > 0
+          ? armedViewport.width / rect.width
+          : window.devicePixelRatio || 1
       const scaleY =
-        armedViewport && rect && rect.height > 0 ? armedViewport.height / rect.height : window.devicePixelRatio || 1
+        armedViewport && rect && rect.height > 0
+          ? armedViewport.height / rect.height
+          : window.devicePixelRatio || 1
 
       await completeScreenshotCapture({
         x: nextSelection.x * scaleX,
@@ -198,8 +207,7 @@ export function ScreenshotOverlay() {
             top: selection.y,
             width: selection.width,
             height: selection.height,
-            background:
-              'linear-gradient(180deg, rgba(93,226,211,0.12), rgba(93,226,211,0.02))',
+            background: 'linear-gradient(180deg, rgba(93,226,211,0.12), rgba(93,226,211,0.02))',
           }}
         >
           <div className="absolute -top-11 right-0 rounded-full border border-white/15 bg-black/65 px-3 py-1.5 text-[11px] text-white shadow-lg backdrop-blur-md">

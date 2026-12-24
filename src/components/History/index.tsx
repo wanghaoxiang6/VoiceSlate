@@ -4,7 +4,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Search, Copy, Trash2, PencilLine, RotateCcw, Check, X } from 'lucide-react'
 import { spring } from '../../lib/animations'
-import type { CorpusInsights, MemoryCenter, MemoryEntryCard, MemoryType } from '../../stores/appStore'
+import type {
+  CorpusInsights,
+  MemoryCenter,
+  MemoryEntryCard,
+  MemoryType,
+} from '../../stores/appStore'
 import { useAppStore } from '../../stores/appStore'
 import {
   addMemoryEntry,
@@ -21,7 +26,12 @@ import {
 } from '../../lib/tauri'
 import { toast } from '../Toast'
 import { getHistoryDisplayText } from '../../lib/history'
-import { clusterKeywordLine, formatCorpusInsightsMarkdown, formatDateTime, formatLanguageLabel } from '../../lib/corpus'
+import {
+  clusterKeywordLine,
+  formatCorpusInsightsMarkdown,
+  formatDateTime,
+  formatLanguageLabel,
+} from '../../lib/corpus'
 import { MemoryPanel } from './MemoryPanel'
 
 export function History() {
@@ -39,7 +49,9 @@ export function History() {
   const [loadingInsights, setLoadingInsights] = useState(false)
   const [insightsError, setInsightsError] = useState<string | null>(null)
   const [copyingDigest, setCopyingDigest] = useState(false)
-  const [panelTab, setPanelTab] = useState<'records' | 'archives' | 'insights' | 'memory'>('records')
+  const [panelTab, setPanelTab] = useState<'records' | 'archives' | 'insights' | 'memory'>(
+    'records',
+  )
   const [searchResults, setSearchResults] = useState<typeof history>([])
   const [searchingRecords, setSearchingRecords] = useState(false)
   const [searchingArchives, setSearchingArchives] = useState(false)
@@ -155,7 +167,7 @@ export function History() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [search, isZh, activeRange.endDate, activeRange.startDate,panelTab])
+  }, [search, isZh, activeRange.endDate, activeRange.startDate, panelTab])
 
   const filtered = useMemo(
     () => (search.trim() ? searchResults : history),
@@ -185,7 +197,15 @@ export function History() {
       const today = new Date().toISOString().split('T')[0]
       const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
       const label =
-        date === today ? (isZh ? '今天' : 'Today') : date === yesterday ? (isZh ? '昨天' : 'Yesterday') : date
+        date === today
+          ? isZh
+            ? '今天'
+            : 'Today'
+          : date === yesterday
+            ? isZh
+              ? '昨天'
+              : 'Yesterday'
+            : date
       if (!map.has(label)) map.set(label, [])
       map.get(label)!.push(entry)
     }
@@ -202,7 +222,11 @@ export function History() {
     try {
       setLoadingInsights(true)
       setInsightsError(null)
-      const nextInsights = await getCorpusInsights(rebuild, activeRange.startDate, activeRange.endDate)
+      const nextInsights = await getCorpusInsights(
+        rebuild,
+        activeRange.startDate,
+        activeRange.endDate,
+      )
       setInsights(nextInsights)
     } catch (error) {
       console.error('Failed to load corpus insights:', error)
@@ -252,8 +276,10 @@ export function History() {
     const [nextHistory, stats, nextInsights, nextMemoryCenter] = await Promise.all([
       getHistory(200, 0, activeRange.startDate, activeRange.endDate),
       getHistoryStats(),
-      panelTab === "records" || panelTab === "memory" ? null : getCorpusInsights(rebuildInsights, activeRange.startDate, activeRange.endDate),
-      panelTab === "memory" ? getMemoryCenter(rebuildMemory) : null,
+      panelTab === 'records' || panelTab === 'memory'
+        ? null
+        : getCorpusInsights(rebuildInsights, activeRange.startDate, activeRange.endDate),
+      panelTab === 'memory' ? getMemoryCenter(rebuildMemory) : null,
     ])
     setHistory(nextHistory)
     setHistoryStats(stats)
@@ -266,7 +292,9 @@ export function History() {
     if (trimmed) {
       const [nextSearchResults, nextArchiveSearchResults] = await Promise.all([
         searchHistory(trimmed, 200, activeRange.startDate, activeRange.endDate),
-        panelTab === "archives" ? searchCorpusArchives(trimmed, activeRange.startDate, activeRange.endDate, 12) : null,
+        panelTab === 'archives'
+          ? searchCorpusArchives(trimmed, activeRange.startDate, activeRange.endDate, 12)
+          : null,
       ])
       setSearchResults(nextSearchResults)
       setArchiveSearchResults(nextArchiveSearchResults)
@@ -275,7 +303,9 @@ export function History() {
 
   const handleClear = async () => {
     const confirmed = window.confirm(
-      isZh ? '清空当前使用者全部历史、进展和记忆？本机旧备份也不会恢复这些记录。' : 'Clear all history? This cannot be undone.',
+      isZh
+        ? '清空当前使用者全部历史、进展和记忆？本机旧备份也不会恢复这些记录。'
+        : 'Clear all history? This cannot be undone.',
     )
     if (!confirmed) return
 
@@ -416,9 +446,7 @@ export function History() {
   }
 
   const handleDeleteMemory = async (card: MemoryEntryCard) => {
-    const confirmed = window.confirm(
-      isZh ? '确定要删除这条记忆吗？' : 'Delete this memory entry?',
-    )
+    const confirmed = window.confirm(isZh ? '确定要删除这条记忆吗？' : 'Delete this memory entry?')
     if (!confirmed) return
 
     try {
@@ -435,7 +463,7 @@ export function History() {
     <div className="w-full h-full bg-bg-primary text-text-primary flex flex-col">
       <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border">
         <h2 className="app-page-title">{isZh ? '历史记录' : 'History'}</h2>
-        <Growth refresh={()=>refreshHistory(true)} />
+        <Growth refresh={() => refreshHistory(true)} />
       </div>
 
       <div className="px-5 py-3 space-y-3">
@@ -479,7 +507,9 @@ export function History() {
         {rangePreset === 'custom' && (
           <div className="grid gap-2 md:grid-cols-2">
             <label className="space-y-1">
-              <span className="text-[11px] text-text-tertiary">{isZh ? '开始日期' : 'Start date'}</span>
+              <span className="text-[11px] text-text-tertiary">
+                {isZh ? '开始日期' : 'Start date'}
+              </span>
               <input
                 type="date"
                 value={customStartDate}
@@ -488,7 +518,9 @@ export function History() {
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px] text-text-tertiary">{isZh ? '结束日期' : 'End date'}</span>
+              <span className="text-[11px] text-text-tertiary">
+                {isZh ? '结束日期' : 'End date'}
+              </span>
               <input
                 type="date"
                 value={customEndDate}
@@ -502,9 +534,11 @@ export function History() {
         {history.length > 0 && (
           <div className="jelly-card ui-bubble-card rounded-[18px] border border-border bg-bg-secondary/50 px-4 py-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
+              <div className="space-y-1">
                 <p className="app-card-title">
-                  {isZh ? '原始记录、周期归档与语料分析' : 'Raw records, archives, and corpus insights'}
+                  {isZh
+                    ? '原始记录、周期归档与语料分析'
+                    : 'Raw records, archives, and corpus insights'}
                 </p>
                 <p className="app-meta-label normal-case tracking-[0.04em]">
                   {insights?.last_updated_at
@@ -524,12 +558,12 @@ export function History() {
                           ? '归档搜索已切换为本地全文检索。'
                           : 'Archive search is using the local full-text index.'
                       : searchingRecords
-                      ? isZh
-                        ? '正在通过本地全文索引搜索原始记录...'
-                        : 'Searching raw records with the local full-text index...'
-                      : isZh
-                        ? '原始记录搜索已切换为本地全文检索。'
-                        : 'Raw record search is using the local full-text index.'}
+                        ? isZh
+                          ? '正在通过本地全文索引搜索原始记录...'
+                          : 'Searching raw records with the local full-text index...'
+                        : isZh
+                          ? '原始记录搜索已切换为本地全文检索。'
+                          : 'Raw record search is using the local full-text index.'}
                   </p>
                 )}
               </div>
@@ -632,7 +666,9 @@ export function History() {
                       <div className="grid gap-3 md:grid-cols-3">
                         {insights.vocabulary_progress.length === 0 ? (
                           <p className="text-[12px] text-text-tertiary">
-                            {isZh ? '继续录入后这里会出现词汇使用变化趋势。' : 'Vocabulary trends will appear after more usage.'}
+                            {isZh
+                              ? '继续录入后这里会出现词汇使用变化趋势。'
+                              : 'Vocabulary trends will appear after more usage.'}
                           </p>
                         ) : (
                           insights.vocabulary_progress.slice(0, 6).map((point) => (
@@ -640,12 +676,14 @@ export function History() {
                               key={point.label}
                               className="jelly-card ui-bubble-card-subtle rounded-[12px] border border-border bg-bg-primary/80 px-3 py-3 space-y-1"
                             >
-                          <p className="app-card-title">{point.label}</p>
+                              <p className="app-card-title">{point.label}</p>
                               <p className="text-[11px] text-text-secondary">
-                                {isZh ? '词项' : 'Tokens'} {point.total_tokens} · {isZh ? '去重' : 'Unique'} {point.unique_terms}
+                                {isZh ? '词项' : 'Tokens'} {point.total_tokens} ·{' '}
+                                {isZh ? '去重' : 'Unique'} {point.unique_terms}
                               </p>
                               <p className="text-[11px] text-text-secondary">
-                                {isZh ? '多样性' : 'Diversity'} {point.lexical_diversity} · {isZh ? '均长' : 'Avg chars'} {point.average_entry_characters}
+                                {isZh ? '多样性' : 'Diversity'} {point.lexical_diversity} ·{' '}
+                                {isZh ? '均长' : 'Avg chars'} {point.average_entry_characters}
                               </p>
                             </div>
                           ))
@@ -702,7 +740,11 @@ export function History() {
 
                       <InsightCard title={isZh ? '语义偏好' : 'Semantic preferences'}>
                         <TagList
-                          emptyLabel={isZh ? '继续使用后会逐步形成画像' : 'Profile will improve with more usage'}
+                          emptyLabel={
+                            isZh
+                              ? '继续使用后会逐步形成画像'
+                              : 'Profile will improve with more usage'
+                          }
                           items={insights.profile.semantic_preferences}
                           renderItem={(item) => `${item.label} · ${item.score}`}
                         />
@@ -712,7 +754,9 @@ export function History() {
                         <TagList
                           emptyLabel={isZh ? '暂无数据' : 'No data yet'}
                           items={insights.profile.language_breakdown}
-                          renderItem={(item) => `${formatLanguageLabel(item.language, isZh)} · ${item.count}`}
+                          renderItem={(item) =>
+                            `${formatLanguageLabel(item.language, isZh)} · ${item.count}`
+                          }
                         />
                       </InsightCard>
                     </div>
@@ -721,7 +765,9 @@ export function History() {
                       <div className="space-y-3">
                         {insights.profile.topic_clusters.length === 0 ? (
                           <p className="text-[12px] text-text-tertiary">
-                            {isZh ? '再多用几次后，这里会出现更稳定的话题聚类。' : 'Use it a bit more to reveal stable clusters.'}
+                            {isZh
+                              ? '再多用几次后，这里会出现更稳定的话题聚类。'
+                              : 'Use it a bit more to reveal stable clusters.'}
                           </p>
                         ) : (
                           insights.profile.topic_clusters.map((cluster) => (
@@ -765,7 +811,9 @@ export function History() {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                  <p className="text-[12px] font-medium text-text-primary">{summary.date}</p>
+                                  <p className="text-[12px] font-medium text-text-primary">
+                                    {summary.date}
+                                  </p>
                                   <p className="text-[11px] text-text-tertiary">
                                     {isZh ? '口述条数' : 'Entries'} {summary.entry_count}
                                   </p>
@@ -774,7 +822,9 @@ export function History() {
                                   compact
                                   emptyLabel=""
                                   items={summary.language_breakdown}
-                                  renderItem={(item) => `${formatLanguageLabel(item.language, isZh)} · ${item.count}`}
+                                  renderItem={(item) =>
+                                    `${formatLanguageLabel(item.language, isZh)} · ${item.count}`
+                                  }
                                 />
                               </div>
 
@@ -836,13 +886,19 @@ export function History() {
         {filtered.length === 0 ? (
           <p className="text-center text-text-tertiary text-[13px] py-12">
             {search ? (
-              isZh ? '没有匹配结果' : 'No matching results'
+              isZh ? (
+                '没有匹配结果'
+              ) : (
+                'No matching results'
+              )
             ) : (
               <>
                 {isZh ? '暂无历史记录。' : 'No history yet.'}
                 <br />
                 <span className="text-[12px]">
-                  {isZh ? '按下快捷键开始录音，转录内容会显示在这里。' : 'Press your hotkey to start recording.'}
+                  {isZh
+                    ? '按下快捷键开始录音，转录内容会显示在这里。'
+                    : 'Press your hotkey to start recording.'}
                 </span>
               </>
             )}
@@ -869,7 +925,8 @@ export function History() {
                           <div className="flex-1 min-w-0 space-y-2">
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="text-[11px] text-text-tertiary">
-                                {(entry.created_at.split('T')[1] || '').slice(0, 5)} · {entry.app_name}
+                                {(entry.created_at.split('T')[1] || '').slice(0, 5)} ·{' '}
+                                {entry.app_name}
                               </p>
                               {hasCorrection && (
                                 <span className="inline-flex rounded-full bg-accent/10 px-2 py-0.5 text-[10px] text-accent">
@@ -905,7 +962,9 @@ export function History() {
                                 )}
                               </>
                             )}
-                            {!isEditing && <SourceTools entry={entry} refresh={()=>refreshHistory(true)} />}
+                            {!isEditing && (
+                              <SourceTools entry={entry} refresh={() => refreshHistory(true)} />
+                            )}
                           </div>
 
                           <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
@@ -981,13 +1040,7 @@ export function History() {
   )
 }
 
-function InsightCard({
-  title,
-  children,
-}: {
-  title: string
-  children: ReactNode
-}) {
+function InsightCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="jelly-card ui-bubble-card rounded-[14px] border border-border bg-bg-primary/70 px-3 py-3 space-y-2">
       <p className="app-card-title">{title}</p>
@@ -1064,7 +1117,8 @@ function ArchiveList({
             <div>
               <p className="text-[12px] font-medium text-text-primary">{archive.label}</p>
               <p className="text-[11px] text-text-tertiary">
-                {isZh ? '条数' : 'Entries'} {archive.entry_count} · {isZh ? '字符数' : 'Characters'} {archive.total_characters}
+                {isZh ? '条数' : 'Entries'} {archive.entry_count} · {isZh ? '字符数' : 'Characters'}{' '}
+                {archive.total_characters}
               </p>
             </div>
             <button
@@ -1129,13 +1183,7 @@ function TagList<T>({
   )
 }
 
-function DigestLine({
-  label,
-  value,
-}: {
-  label: string
-  value: string
-}) {
+function DigestLine({ label, value }: { label: string; value: string }) {
   if (!value) {
     return null
   }

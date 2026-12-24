@@ -63,7 +63,7 @@ export function useChildPromptConversation() {
   const [conversation, setConversation] = useState<ConversationItem[]>([
     createAiMessage(
       '你好，我们先把想法说清楚。',
-      '我会问很少的问题，信息够了就整理成可以给 Codex 或 Claude 的 prompt。'
+      '我会问很少的问题，信息够了就整理成可以给 Codex 或 Claude 的 prompt。',
     ),
   ])
   const [activeFollowUp, setActiveFollowUp] = useState<string | null>(null)
@@ -82,7 +82,7 @@ export function useChildPromptConversation() {
 
   const speechSupported = useMemo(
     () => typeof window !== 'undefined' && 'speechSynthesis' in window,
-    []
+    [],
   )
 
   const recorder = useChildSlotRecorder({
@@ -200,8 +200,7 @@ export function useChildPromptConversation() {
         },
       })
 
-      const childUtterance =
-        response.transcribed_text?.trim() || response.original_text.trim()
+      const childUtterance = response.transcribed_text?.trim() || response.original_text.trim()
 
       await applyOutput(response, childUtterance, false)
     } catch (error) {
@@ -214,7 +213,7 @@ export function useChildPromptConversation() {
   async function applyOutput(
     response: ChildSlotOutput,
     childUtterance: string,
-    childAlreadyAdded: boolean
+    childAlreadyAdded: boolean,
   ) {
     setResult(response)
 
@@ -233,7 +232,7 @@ export function useChildPromptConversation() {
     const promptReady = Boolean(response.session?.prompt_ready)
     const followUpQuestion =
       !promptReady && response.session?.should_continue
-        ? response.session.latest_follow_up_question ?? null
+        ? (response.session.latest_follow_up_question ?? null)
         : null
 
     const childResponse = response.child_response
@@ -297,7 +296,7 @@ export function useChildPromptConversation() {
     setConversation([
       createAiMessage(
         '新对话开始了。',
-        '说出一个想做的项目，我会帮你问清楚，再整理成可执行 prompt。'
+        '说出一个想做的项目，我会帮你问清楚，再整理成可执行 prompt。',
       ),
     ])
     recorder.resetRecording()
@@ -321,9 +320,7 @@ export function useChildPromptConversation() {
     }
   }
 
-  function handleComposerKeyDown(
-    event: ReactKeyboardEvent<HTMLTextAreaElement>
-  ) {
+  function handleComposerKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       void handleSendText()
@@ -503,7 +500,7 @@ export function createAiMessage(line1: string, line2?: string): ConversationItem
 export function buildSystemMessage(
   response: ChildProductLayer,
   followUpQuestion?: string | null,
-  promptReady = false
+  promptReady = false,
 ) {
   if (promptReady) {
     return response.final_reply || response.short_reply
@@ -517,11 +514,7 @@ export function buildSystemMessage(
     lines.push(`下一步：${response.next_step}`)
   }
 
-  if (
-    followUpQuestion &&
-    normalizedFollowUp &&
-    normalizedFollowUp !== normalizedNextStep
-  ) {
+  if (followUpQuestion && normalizedFollowUp && normalizedFollowUp !== normalizedNextStep) {
     lines.push(followUpQuestion)
   } else if (response.gentle_tech_hint) {
     lines.push(`小提示：${response.gentle_tech_hint}`)
@@ -530,10 +523,7 @@ export function buildSystemMessage(
   return lines.filter(Boolean).join('\n')
 }
 
-export function buildSpokenReply(
-  response: ChildProductLayer,
-  followUpQuestion?: string | null
-) {
+export function buildSpokenReply(response: ChildProductLayer, followUpQuestion?: string | null) {
   const normalizedSpoken = normalizeQuestion(response.spoken_reply)
   const normalizedFollowUp = normalizeQuestion(followUpQuestion)
 

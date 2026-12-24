@@ -27,12 +27,12 @@ describe('appStore', () => {
     it('has sensible defaults', () => {
       const { config } = getState()
       expect(config.theme).toBe('system')
-      expect(config.hotkey).toBe('F9')
+      expect(config.hotkey).toBe('AltRight')
       expect(config.translate_hotkey).toBe('Ctrl+Shift+1')
       expect(config.prompt_hotkey).toBe('Ctrl+Shift+2')
       expect(config.ask_hotkey).toBe('Ctrl+Shift+3')
       expect(config.screenshot_hotkey).toBe('Ctrl+Shift+4')
-      expect(config.stop_hotkey).toBe('F9')
+      expect(config.stop_hotkey).toBe('AltRight')
       expect(config.hotkey_mode).toBe('toggle')
       expect(config.output_mode).toBe('keyboard')
       expect(config.prompt_role).toBe('default')
@@ -52,7 +52,7 @@ describe('appStore', () => {
       const updated = getState().config
 
       expect(updated.theme).toBe('dark')
-      expect(updated.hotkey).toBe('F9') // unchanged
+      expect(updated.hotkey).toBe('AltRight') // unchanged
       expect(updated).not.toBe(original) // new object
     })
   })

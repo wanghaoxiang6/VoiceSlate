@@ -13,7 +13,8 @@ export function SttSetupStep() {
     !config.stt_api_key.trim() || config.stt_api_key.trim() === 'local-whisper'
 
   const recoverKeyIfNeeded = async (provider: typeof config.stt_provider) => {
-    if (provider === 'local-whisper' || provider === 'cloud') return null
+    if (provider === 'local-whisper' || provider === 'cloud-opus' || provider === 'cloud')
+      return null
     if (!hasPlaceholderKey) return config.stt_api_key
     const recovered = await recoverSttApiKey(provider)
     if (recovered) {
@@ -41,7 +42,12 @@ export function SttSetupStep() {
           onChange={async (e) => {
             const provider = e.target.value as typeof config.stt_provider
             updateConfig({ stt_provider: provider })
-            if (provider !== 'local-whisper' && provider !== 'cloud' && hasPlaceholderKey) {
+            if (
+              provider !== 'local-whisper' &&
+              provider !== 'cloud-opus' &&
+              provider !== 'cloud' &&
+              hasPlaceholderKey
+            ) {
               const recovered = await recoverSttApiKey(provider)
               if (recovered) {
                 updateConfig({ stt_api_key: recovered })

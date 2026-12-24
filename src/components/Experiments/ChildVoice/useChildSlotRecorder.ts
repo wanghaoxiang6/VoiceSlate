@@ -14,9 +14,9 @@ interface UseChildSlotRecorderOptions {
 
 export function useChildSlotRecorder(options: UseChildSlotRecorderOptions = {}) {
   const [phase, setPhase] = useState<RecorderPhase>('idle')
-  const [permissionState, setPermissionState] = useState<
-    'unknown' | 'granted' | 'denied'
-  >('unknown')
+  const [permissionState, setPermissionState] = useState<'unknown' | 'granted' | 'denied'>(
+    'unknown',
+  )
   const [volumeLevel, setVolumeLevel] = useState(0)
   const [lastAudio, setLastAudio] = useState<ChildSlotAudioArtifacts | null>(null)
   const [recorderError, setRecorderError] = useState<string | null>(null)
@@ -81,13 +81,9 @@ export function useChildSlotRecorder(options: UseChildSlotRecorderOptions = {}) 
       setPhase('listening')
       setListening(true)
     } catch (error) {
-      const nextMessage =
-        error instanceof Error ? error.message : '无法打开麦克风'
+      const nextMessage = error instanceof Error ? error.message : '无法打开麦克风'
 
-      if (
-        nextMessage.toLowerCase().includes('denied') ||
-        nextMessage.includes('Permission')
-      ) {
+      if (nextMessage.toLowerCase().includes('denied') || nextMessage.includes('Permission')) {
         setPermissionState('denied')
       }
 

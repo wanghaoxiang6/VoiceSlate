@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-  type PointerEvent,
-} from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 
 import { PetPicker } from './PetPicker'
 import { PetSpeechBubble } from './PetSpeechBubble'
@@ -22,7 +15,7 @@ const DRAG_THRESHOLD = 6
 
 export function ChildPetApp() {
   const [selectedPet, setSelectedPet] = useState(() =>
-    findChildPet(localStorage.getItem(CHILD_PET_STORAGE_KEY))
+    findChildPet(localStorage.getItem(CHILD_PET_STORAGE_KEY)),
   )
   const [pickerOpen, setPickerOpen] = useState(false)
   const [petMenuOpen, setPetMenuOpen] = useState(false)
@@ -59,7 +52,9 @@ export function ChildPetApp() {
 
     import('@tauri-apps/api/window')
       .then(async ({ getCurrentWindow, LogicalSize }) => {
-        await getCurrentWindow().setSize(new LogicalSize(540, 380)).catch(() => {})
+        await getCurrentWindow()
+          .setSize(new LogicalSize(540, 380))
+          .catch(() => {})
       })
       .catch(() => {})
 
@@ -69,20 +64,16 @@ export function ChildPetApp() {
     }
   }, [])
 
-  const latestAiMessage = useMemo(
-    () => {
-      const childHasSpoken = conversation.some((message) => message.role === 'child')
-      if (!childHasSpoken) return null
+  const latestAiMessage = useMemo(() => {
+    const childHasSpoken = conversation.some((message) => message.role === 'child')
+    if (!childHasSpoken) return null
 
-      return (
-        [...conversation]
-          .reverse()
-          .find((message) => message.role === 'ai' && message.tone !== 'error') ??
-        null
-      )
-    },
-    [conversation]
-  )
+    return (
+      [...conversation]
+        .reverse()
+        .find((message) => message.role === 'ai' && message.tone !== 'error') ?? null
+    )
+  }, [conversation])
 
   const petState = getPetState(slotPhase, recorder.listening, visibleError)
 
@@ -120,7 +111,7 @@ export function ChildPetApp() {
       .then(({ getCurrentWindow }) =>
         getCurrentWindow()
           .startDragging()
-          .catch(() => {})
+          .catch(() => {}),
       )
       .catch(() => {})
   }
@@ -261,11 +252,7 @@ export function ChildPetApp() {
   )
 }
 
-function getPetState(
-  phase: string,
-  listening: boolean,
-  error?: string | null
-): PetAnimationState {
+function getPetState(phase: string, listening: boolean, error?: string | null): PetAnimationState {
   if (error) return 'failed'
   if (listening) return 'wave'
 

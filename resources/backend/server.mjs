@@ -100,7 +100,7 @@ function loadLocalDesktopConfig() {
   for (const settingsPath of candidates) {
     try {
       if (!existsSync(settingsPath)) continue;
-      const parsed = JSON.parse(readFileSync(settingsPath, "utf8"));
+      const parsed = JSON.parse(readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, ""));
       if (parsed?.app_config) return parsed.app_config;
     } catch {
       // Ignore malformed legacy settings and continue to the next candidate.
@@ -119,7 +119,7 @@ function loadManagedLlmSidecarConfig() {
   for (const settingsPath of candidates) {
     try {
       if (!existsSync(settingsPath)) continue;
-      return JSON.parse(readFileSync(settingsPath, "utf8"));
+      return JSON.parse(readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, ""));
     } catch {
       // Ignore malformed sidecar settings.
     }

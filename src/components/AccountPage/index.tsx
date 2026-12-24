@@ -129,9 +129,7 @@ export function AccountPage() {
   }
 
   const removeProfile = async (profile: VoiceProfileCard) => {
-    if (
-      !window.confirm(isZh ? '确定要删除当前声纹档案吗？' : 'Delete this voice profile?')
-    ) {
+    if (!window.confirm(isZh ? '确定要删除当前声纹档案吗？' : 'Delete this voice profile?')) {
       return
     }
     try {
@@ -164,7 +162,10 @@ export function AccountPage() {
       </div>
 
       <section className="border border-border rounded-[14px] overflow-hidden bg-bg-primary">
-        <SectionHeader icon={BrainCircuit} title={isZh ? '账号绑定声纹' : 'Account-bound voice identity'} />
+        <SectionHeader
+          icon={BrainCircuit}
+          title={isZh ? '账号绑定声纹' : 'Account-bound voice identity'}
+        />
         <div className="px-4 py-4 space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
@@ -198,8 +199,7 @@ export function AccountPage() {
             <ProfilePill
               label={isZh ? '最近校验' : 'Last verification'}
               value={
-                voiceCenter?.diagnostics.last_verification_status ||
-                (isZh ? '未记录' : 'No record')
+                voiceCenter?.diagnostics.last_verification_status || (isZh ? '未记录' : 'No record')
               }
             />
             <ProfilePill
@@ -236,7 +236,9 @@ export function AccountPage() {
               ))}
               <button
                 onClick={() => primaryProfile && void finalizeProfile(primaryProfile)}
-                disabled={!primaryProfile || primaryProfile.sample_count < 3 || voiceBusyKey !== null}
+                disabled={
+                  !primaryProfile || primaryProfile.sample_count < 3 || voiceBusyKey !== null
+                }
                 className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[12px] text-text-primary disabled:opacity-60"
               >
                 <ShieldCheck size={13} />
@@ -269,13 +271,7 @@ export function AccountPage() {
                   disabled={voiceBusyKey !== null}
                   className="rounded-full border border-border px-3 py-1.5 text-[12px] text-text-primary disabled:opacity-60"
                 >
-                  {primaryProfile.enabled
-                    ? isZh
-                      ? '停用'
-                      : 'Disable'
-                    : isZh
-                      ? '启用'
-                      : 'Enable'}
+                  {primaryProfile.enabled ? (isZh ? '停用' : 'Disable') : isZh ? '启用' : 'Enable'}
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -440,13 +436,7 @@ export function AccountPage() {
   )
 }
 
-function SectionHeader({
-  icon: Icon,
-  title,
-}: {
-  icon: typeof CircleUser
-  title: string
-}) {
+function SectionHeader({ icon: Icon, title }: { icon: typeof CircleUser; title: string }) {
   return (
     <div className="px-4 py-3 bg-bg-secondary/50 border-b border-border">
       <div className="flex items-center gap-2">

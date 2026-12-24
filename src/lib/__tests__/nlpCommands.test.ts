@@ -19,15 +19,21 @@ describe('detectCommandIntent', () => {
   })
 
   it('does not trigger when prompt is only discussed', () => {
-    expect(detectCommandIntent('我觉得这个 prompt 应该这样生成，但这句话其实不需要生成 prompt')).toBeNull()
+    expect(
+      detectCommandIntent('我觉得这个 prompt 应该这样生成，但这句话其实不需要生成 prompt'),
+    ).toBeNull()
   })
 
   it('treats 编译成 prompt as a prompt request instead of translation', () => {
-    expect(detectCommandIntent('帮我把这段话编译成 prompt：给 Codex 一份排查登录失败的提示词')).toBe('prompt')
+    expect(
+      detectCommandIntent('帮我把这段话编译成 prompt：给 Codex 一份排查登录失败的提示词'),
+    ).toBe('prompt')
   })
 
   it('still treats prompt translation requests as translation', () => {
-    expect(detectCommandIntent('帮我把这段 prompt 翻译成英文：修复设置页热键冲突')).toBe('translate')
+    expect(detectCommandIntent('帮我把这段 prompt 翻译成英文：修复设置页热键冲突')).toBe(
+      'translate',
+    )
   })
 
   it('detects popup answer phrasing as ask intent', () => {

@@ -92,6 +92,13 @@
     "accessibilityRequired": "Accessibility needed — open Settings"
   },
   "settings": {
+    "voiceProfileSlot": "Voice profile sample collection",
+    "voiceProfileSlotDesc": "Off by default. When enabled, accepted local samples are saved asynchronously after successful dictation without affecting input.",
+    "voiceProfileInboxDir": "Voice profile inbox folder",
+    "voiceProfileInboxPlaceholder": "Leave empty to use the default local inbox",
+    "voiceProfileInboxHint": "Writes local WAV and metadata only. Speaker and emotion models are handled by the separate project.",
+    "voiceProfileMinDuration": "Min sample",
+    "voiceProfileMinQuality": "Quality threshold",
     "title": "Settings",
     "general": "General",
     "speechRecognition": "Speech Recognition",

@@ -156,7 +156,7 @@ pub fn prepare(dir: &Path) -> Result<PathBuf> {
                         == c.query_row("SELECT count(*) FROM history", [], |r| r.get::<_, i64>(0))?,
                 "升级副本未通过检查"
             );
-            if count > 0 {
+            if cfg!(windows) && count > 0 {
                 let mut stmt = c.prepare("SELECT owner FROM growth_prefs")?;
                 let owners = stmt
                     .query_map([], |r| r.get::<_, String>(0))?
@@ -217,6 +217,9 @@ impl HistoryStore {
             }
         }
         tx.commit()?;
+        if !cfg!(windows) {
+            return Ok(());
+        }
         if let Err(e) = vault::automatic(&c, path.parent().context("没有备份目录")?, false) {
             c.execute("UPDATE growth_prefs SET failed='本机备份失败，请检查存储空间或另存备份' WHERE owner=?1",[me])?;
             return Err(e);
@@ -266,7 +269,7 @@ fn field<'a>(a: &'a Value, k: &str) -> &'a str {
     a[k].as_str().unwrap_or("").trim()
 }
 fn date(s: &str) -> Result<NaiveDate> {
-    Ok(NaiveDate::parse_from_str(s, "%Y-%m-%d").context("请选择日期")?)
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").context("请选择日期")
 }
 
 fn mutate(c: &Connection, a: &Value) -> Result<()> {
@@ -644,7 +647,7 @@ fn board(c: &Connection, a: &Value) -> Result<Value> {
         report.push(json!({"label":u["state"],"text":u["text"],"id":row["id"]}));
     }
     if let Some(row) = follow.iter().find(|x| {
-        field(&x["note"], "due") != ""
+        !field(&x["note"], "due").is_empty()
             && field(&x["note"], "due") <= today.as_str()
             && latest.as_ref().is_none_or(|v| v.1["id"] != x["id"])
     }) {

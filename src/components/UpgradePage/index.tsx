@@ -52,18 +52,22 @@ export function UpgradePage() {
               </div>
               <div className="space-y-3">
                 <h1 className="text-[22px] font-semibold leading-[1.32] tracking-[-0.018em] text-text-primary md:text-[25px]">
-                  Keep the same workflow. Choose the providers that fit your cost, privacy, and model stack.
+                  Keep the same workflow. Choose the providers that fit your cost, privacy, and
+                  model stack.
                 </h1>
                 <p className="app-body-copy max-w-[680px] text-[14px] leading-[1.8]">
-                  This local-first edition keeps the VoiceSlate experience unchanged while moving speech
-                  and LLM cost under your own control. Start with the simplest route, then switch
-                  providers only when you need to.
+                  This local-first edition keeps the VoiceSlate experience unchanged while moving
+                  speech and LLM cost under your own control. Start with the simplest route, then
+                  switch providers only when you need to.
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <span className="app-pill-button px-3 py-1.5 text-[12px]" data-active={plan === 'pro'}>
+              <span
+                className="app-pill-button px-3 py-1.5 text-[12px]"
+                data-active={plan === 'pro'}
+              >
                 {plan === 'pro' ? 'Pro active' : 'Free tier'}
               </span>
               <span className="app-pill-button px-3 py-1.5 text-[12px]">Prompt-ready output</span>
@@ -78,9 +82,9 @@ export function UpgradePage() {
             <div className="mt-4 flex items-start gap-3">
               <Mic size={18} className="mt-0.5 shrink-0 text-accent" />
               <p className="app-body-copy">
-                DeepSeek is an LLM provider, not a speech-to-text provider. If you want DeepSeek polish,
-                you still need an STT provider such as OpenAI Whisper, Groq Whisper, Deepgram, or a
-                compatible local endpoint.
+                DeepSeek is an LLM provider, not a speech-to-text provider. If you want DeepSeek
+                polish, you still need an STT provider such as OpenAI Whisper, Groq Whisper,
+                Deepgram, or a compatible local endpoint.
               </p>
             </div>
           </div>
@@ -88,8 +92,8 @@ export function UpgradePage() {
           <div className="jelly-card ui-bubble-card rounded-[20px] border border-border bg-bg-secondary/60 px-6 py-5 shadow-sm">
             <h2 className="app-section-title text-text-primary">Product stance</h2>
             <p className="app-body-copy mt-3">
-              Free is meant to prove the workflow. Pro is for people who want higher limits and a cleaner
-              daily-driver setup, not a different product philosophy.
+              Free is meant to prove the workflow. Pro is for people who want higher limits and a
+              cleaner daily-driver setup, not a different product philosophy.
             </p>
           </div>
         </section>
@@ -121,12 +125,14 @@ export function UpgradePage() {
           <div className="jelly-card ui-bubble-card rounded-[20px] border border-border bg-bg-primary px-6 py-5 shadow-sm">
             <h2 className="app-section-title text-text-primary">Recommended first test</h2>
             <p className="app-body-copy mt-3">
-              If you want to validate the product quickly, begin with OpenAI Whisper for STT and OpenAI
-              for the LLM. Once the full loop is stable, swap only the LLM to DeepSeek and keep the rest
-              of the workflow unchanged.
+              If you want to validate the product quickly, begin with OpenAI Whisper for STT and
+              OpenAI for the LLM. Once the full loop is stable, swap only the LLM to DeepSeek and
+              keep the rest of the workflow unchanged.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <span className="app-pill-button px-3 py-1.5 text-[12px]">Fastest validation path</span>
+              <span className="app-pill-button px-3 py-1.5 text-[12px]">
+                Fastest validation path
+              </span>
               <span className="app-pill-button px-3 py-1.5 text-[12px]">Lowest setup risk</span>
               <span className="app-pill-button px-3 py-1.5 text-[12px]">Easy to compare later</span>
             </div>
@@ -136,12 +142,12 @@ export function UpgradePage() {
             <h2 className="app-section-title text-text-primary">What stays true either way</h2>
             <div className="mt-3 space-y-3">
               <p className="app-body-copy">
-                VoiceSlate still behaves like one product even when the providers change. The input flow,
-                archives, memory center, and screenshot layer stay consistent.
+                VoiceSlate still behaves like one product even when the providers change. The input
+                flow, archives, memory center, and screenshot layer stay consistent.
               </p>
               <p className="app-body-copy">
-                That means your provider decision should be about economics and privacy posture, not about
-                learning a different app every time you switch models.
+                That means your provider decision should be about economics and privacy posture, not
+                about learning a different app every time you switch models.
               </p>
             </div>
           </div>

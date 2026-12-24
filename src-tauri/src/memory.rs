@@ -939,7 +939,7 @@ fn sanitize_tags(tags: &[String]) -> Vec<String> {
     let mut dedup = HashSet::new();
     let mut sanitized = Vec::new();
     for tag in tags {
-        let cleaned = tag.trim().replace('\n', " ").replace('\r', " ");
+        let cleaned = tag.trim().replace(['\n', '\r'], " ");
         if cleaned.is_empty() {
             continue;
         }

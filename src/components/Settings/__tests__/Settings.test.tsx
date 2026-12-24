@@ -80,6 +80,7 @@ vi.mock('../../../lib/tauri', () => ({
   setAutoStart: vi.fn().mockResolvedValue(undefined),
   testSttConnection: vi.fn().mockResolvedValue(true),
   testLlmConnection: vi.fn().mockResolvedValue(true),
+  getSttCorrectionSuggestions: vi.fn().mockResolvedValue([]),
   listAudioInputDevices: vi.fn().mockResolvedValue(['麦克风 (USB Advanced Audio Device)']),
   measureAudioInputHealth: vi.fn().mockResolvedValue({
     device_name: '麦克风 (USB Advanced Audio Device)',
@@ -451,7 +452,7 @@ describe('appStore getInitialState 包含 llmModels', () => {
 
   it('getInitialState 不改变 llmModels 以外的字段', () => {
     const initial = useAppStore.getInitialState()
-    expect(initial.config.hotkey).toBe('F9')
+    expect(initial.config.hotkey).toBe('AltRight')
     expect(initial.pipelineState).toBe('idle')
     expect(initial.dictionary).toEqual([])
   })

@@ -14,30 +14,45 @@ fn loses_dictation_detail(raw: &str, polished: &str) -> bool {
         while let Some(ch) = chars.next() {
             if ch.is_ascii_digit() {
                 current.push(ch);
-            } else if matches!(ch, '.' | '．' | ':' | '：') && !current.is_empty()
-                && chars.peek().is_some_and(|c| c.is_ascii_digit()) {
+            } else if matches!(ch, '.' | '．' | ':' | '：')
+                && !current.is_empty()
+                && chars.peek().is_some_and(|c| c.is_ascii_digit())
+            {
                 current.push(if matches!(ch, ':' | '：') { ':' } else { '.' });
             } else {
-                if !current.is_empty() { nums.push(std::mem::take(&mut current)); }
+                if !current.is_empty() {
+                    nums.push(std::mem::take(&mut current));
+                }
                 if matches!(ch, '-' | '−') && chars.peek().is_some_and(|c| c.is_ascii_digit()) {
                     current.push('-');
                 }
             }
         }
-        if !current.is_empty() { nums.push(current); }
+        if !current.is_empty() {
+            nums.push(current);
+        }
         nums
     }
     let mut result = numbers(polished).into_iter();
-    if numbers(raw).iter().any(|n| !result.any(|x| x == *n)) { return true; }
+    if numbers(raw).iter().any(|n| !result.any(|x| x == *n)) {
+        return true;
+    }
     if raw.chars().any(|c| ('一'..='鿿').contains(&c)) {
         let words = polished.to_ascii_lowercase();
-        for name in raw.split(|c: char| !c.is_ascii_alphabetic()).filter(|w| w.len() >= 2) {
-            if !words.split(|c: char| !c.is_ascii_alphabetic()).any(|w| w.eq_ignore_ascii_case(name)) {
+        for name in raw
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .filter(|w| w.len() >= 2)
+        {
+            if !words
+                .split(|c: char| !c.is_ascii_alphabetic())
+                .any(|w| w.eq_ignore_ascii_case(name))
+            {
                 return true;
             }
         }
     }
-    ["不要", "不允许", "禁止", "不能", "没有", "不可以"].iter()
+    ["不要", "不允许", "禁止", "不能", "没有", "不可以"]
+        .iter()
         .any(|word| raw.matches(*word).count() > polished.matches(*word).count())
 }
 
@@ -174,7 +189,12 @@ impl LlmProvider for OpenAiProvider {
         }
 
         // 只给普通听写设置长度保护。翻译、问答和选文改写允许较长的正文。
-        let limit = req.raw_text.chars().count().saturating_mul(3).saturating_add(100);
+        let limit = req
+            .raw_text
+            .chars()
+            .count()
+            .saturating_mul(3)
+            .saturating_add(100);
         let mut text = if let Some(callback) = on_chunk {
             let mut full_text = String::new();
             let mut stream = response.bytes_stream();
@@ -225,7 +245,8 @@ impl LlmProvider for OpenAiProvider {
 
         if plain {
             // 先检查整段，再交给预览、回填和历史记录，避免错误内容提前显示。
-            if text.trim().is_empty() || text.chars().count() > limit
+            if text.trim().is_empty()
+                || text.chars().count() > limit
                 || loses_dictation_detail(&req.raw_text, &text)
             {
                 tracing::warn!("润色结果异常或遗漏关键信息，使用识别原文");
@@ -237,7 +258,9 @@ impl LlmProvider for OpenAiProvider {
         } else if text.trim().is_empty() {
             anyhow::bail!("未收到有效的回复正文");
         }
-        Ok(PolishResponse { polished_text: text })
+        Ok(PolishResponse {
+            polished_text: text,
+        })
     }
 
     fn name(&self) -> &str {

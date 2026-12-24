@@ -17,17 +17,12 @@ const SERVICE_REQUEST_TIMEOUT_MS: u64 = 3_000;
 const SERVICE_PORT: u16 = 8798;
 const EMBEDDED_SERVICE_SCRIPT: &str = include_str!("../../scripts/voiceprint_service.py");
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceSyncMode {
+    #[default]
     LocalOnly,
     CloudBackup,
-}
-
-impl Default for VoiceSyncMode {
-    fn default() -> Self {
-        Self::LocalOnly
-    }
 }
 
 impl VoiceSyncMode {
@@ -46,18 +41,13 @@ impl VoiceSyncMode {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum VoiceEnrollmentStatus {
+    #[default]
     Draft,
     Ready,
     Error,
-}
-
-impl Default for VoiceEnrollmentStatus {
-    fn default() -> Self {
-        Self::Draft
-    }
 }
 
 impl VoiceEnrollmentStatus {

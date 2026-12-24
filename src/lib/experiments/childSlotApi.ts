@@ -81,9 +81,7 @@ export interface ChildSlotOutput {
   error_code?: string | null
 }
 
-export async function invokeChildVoiceSlot(
-  input: ChildSlotInput
-): Promise<ChildSlotOutput> {
+export async function invokeChildVoiceSlot(input: ChildSlotInput): Promise<ChildSlotOutput> {
   try {
     return await invoke<ChildSlotOutput>('process_child_voice_text', {
       input,
@@ -99,7 +97,7 @@ export async function invokeChildVoiceSlot(
 }
 
 export async function invokeChildVoiceAudioSlot(
-  input: ChildSlotAudioInput
+  input: ChildSlotAudioInput,
 ): Promise<ChildSlotOutput> {
   try {
     return await invoke<ChildSlotOutput>('process_child_voice_audio', {
@@ -117,7 +115,7 @@ export async function invokeChildVoiceAudioSlot(
 
 export async function synthesizeChildTts(
   text: string,
-  voiceType?: string | null
+  voiceType?: string | null,
 ): Promise<ChildTtsResult> {
   return invoke<ChildTtsResult>('synthesize_child_tts', {
     input: {

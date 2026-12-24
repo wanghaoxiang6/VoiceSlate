@@ -89,7 +89,7 @@ struct ChildSlotSession {
     generated_prompt: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChildRouteKind {
     GameIdea,
@@ -97,13 +97,8 @@ pub enum ChildRouteKind {
     CodeExplain,
     WebUi,
     AiFeature,
+    #[default]
     Generic,
-}
-
-impl Default for ChildRouteKind {
-    fn default() -> Self {
-        Self::Generic
-    }
 }
 
 impl ChildRouteKind {

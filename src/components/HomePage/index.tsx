@@ -300,9 +300,7 @@ export function HomePage() {
                 <card.icon size={15} />
                 <p className="app-stat-label">{card.label}</p>
               </div>
-              <p className="app-stat-value">
-                {card.value}
-              </p>
+              <p className="app-stat-value">{card.value}</p>
             </div>
           ))}
         </section>
@@ -335,9 +333,7 @@ export function HomePage() {
                   <item.icon size={14} />
                   <p className="app-meta-label">{item.label}</p>
                 </div>
-                <p className="app-stat-value text-[22px]">
-                  {item.value}
-                </p>
+                <p className="app-stat-value text-[22px]">{item.value}</p>
               </div>
             ))}
           </div>
@@ -379,13 +375,7 @@ export function HomePage() {
   )
 }
 
-function InfoCard({
-  title,
-  rows,
-}: {
-  title: string
-  rows: { label: string; value: string }[]
-}) {
+function InfoCard({ title, rows }: { title: string; rows: { label: string; value: string }[] }) {
   return (
     <div className="jelly-card home-bubble-soft rounded-[18px] border border-border bg-bg-secondary/50 p-4">
       <p className="text-[14px] font-medium text-text-primary">{title}</p>

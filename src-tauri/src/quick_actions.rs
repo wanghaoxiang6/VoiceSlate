@@ -563,6 +563,8 @@ mod tests {
 
     #[test]
     fn does_not_trigger_screenshot_for_discussion() {
+        assert!(parse_text_command("我刚才说的是截图这两个字").is_none());
+        assert!(parse_text_command("这句话里包含 screenshot 这个词").is_none());
         assert!(parse_text_command("我刚才截图了，但现在不用再执行截图").is_none());
     }
 

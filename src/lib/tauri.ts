@@ -239,23 +239,15 @@ export async function recordVoiceProfileSample(
   })
 }
 
-export async function finalizeVoiceProfileEnrollment(
-  profileId: string,
-): Promise<VoiceProfileCard> {
+export async function finalizeVoiceProfileEnrollment(profileId: string): Promise<VoiceProfileCard> {
   return invoke('finalize_voice_profile_enrollment', { profileId })
 }
 
-export async function setVoiceProfileEnabled(
-  profileId: string,
-  enabled: boolean,
-): Promise<void> {
+export async function setVoiceProfileEnabled(profileId: string, enabled: boolean): Promise<void> {
   return invoke('set_voice_profile_enabled', { profileId, enabled })
 }
 
-export async function setVoiceProfileSyncMode(
-  profileId: string,
-  syncMode: string,
-): Promise<void> {
+export async function setVoiceProfileSyncMode(profileId: string, syncMode: string): Promise<void> {
   return invoke('set_voice_profile_sync_mode', { profileId, syncMode })
 }
 
@@ -325,4 +317,29 @@ export async function saveOnboardingCompleted(): Promise<void> {
   } catch (e) {
     console.error('Failed to persist onboarding state:', e)
   }
+}
+
+export interface SttCorrectionSuggestion {
+  id: number
+  wrong_text: string
+  correct_text: string
+  source_count: number
+  status: string
+  created_at: string
+  updated_at: string
+  last_seen_at: string
+}
+
+export async function getSttCorrectionSuggestions(
+  minCount = 1,
+  limit = 20,
+): Promise<SttCorrectionSuggestion[]> {
+  return invoke('get_stt_correction_suggestions', { minCount, limit })
+}
+
+export async function markSttCorrectionSuggestion(
+  id: number,
+  status: 'accepted' | 'ignored' | 'pending',
+): Promise<void> {
+  return invoke('mark_stt_correction_suggestion', { id, status })
 }

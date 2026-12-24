@@ -6,15 +6,19 @@ VoiceSlate 是一款面向 Windows 的桌面语音输入工具。把光标放在
 
 [使用说明](#第一次听写) · [我的成长](#我的成长) · [资料与隐私](#资料与隐私) · [版本下载](https://github.com/wanghaoxiang6/VoiceSlate/releases) · [MIT 许可](LICENSE)
 
-> 当前是 **Windows 0.1.28 成长体验版源码**。此分支来自本机桌面版，识别服务、启动和输出逻辑与[主分支](https://github.com/wanghaoxiang6/VoiceSlate)有差异。尚未发布对应安装包，请勿直接覆盖日常使用的稳定版。
+> **当前主分支 · Windows 0.1.28**　语音输入和「我的成长」现已合并。这里提供源码，下载页暂未发布对应安装包。使用旧版时看不到成长入口。
+>
+> [本次合并说明](docs/voiceslate-growth/INTEGRATION-0.1.28.md) · [原主分支留档](https://github.com/wanghaoxiang6/VoiceSlate/tree/archive/pre-growth-0.1.28) · [更新记录](CHANGELOG.md)
 
 ## 第一次听写
 
-1. 在设置里选好语音识别服务。使用需要密钥的服务时，请填写自己的密钥。只想保留原话，可以关闭 AI 润色。
+1. 打开设置里的语音识别。默认选用 Cloud Opus，由本机服务转发给火山语音。可使用已配置的服务，或填入自己的服务密钥并保存。只想保留原话，可以关闭 AI 润色。
 2. 打开记事本，点一下空白处。按一次右侧 `Alt` 开始录音，说「这周先找五位读者聊聊，再决定是否做专栏」。
 3. 再按一次结束。检查记事本里的文字，也可以打开「历史记录」核对结果。
 
-快捷键和按键方式以设置为准。如果右侧 `Alt` 与其他软件冲突，可改用 `F8`。历史里有文字、目标窗口却没收到时，先确认光标仍在可输入的位置。
+快捷键和按键方式以设置为准。使用默认设置时，`F8` 也可以开始和结束录音。历史里有文字、目标窗口却没收到时，先确认光标仍在可输入的位置。
+
+**经常认错同一个词？** 在历史记录里更正文字，再去语音识别设置查看「纠错建议」。只确认值得重复替换的词。录音时会保留首次识别，后续输出先应用确认过的规则，再按需润色。润色结果为空时保留识别文字。
 
 ## 我的成长
 
@@ -42,7 +46,9 @@ VoiceSlate 是一款面向 Windows 的桌面语音输入工具。把光标放在
 
 成长回顾在本机整理，不会为此额外上传历史或长期保存录音。**听写和润色仍按你的设置运行**，使用云端服务时，音频或文字会发送给相应服务商。
 
-以下规则适用于 Windows 0.1.28 体验版。备份入口在「历史记录 → 我的成长 → 资料与隐私」。
+可选的声纹样本采集默认关闭。主动开启后，符合条件的普通听写会在本机额外保存声音样本。私密输入和回顾进展不进入该采集流程。
+
+备份入口在「历史记录 → 我的成长 → 资料与隐私」。
 
 - **保留文字**　默认保留到你主动删除，超过 5,000 条也不会仅因数量被清理。可另选 30、90 或 365 天，到期会一并清除关联回顾。
 - **本机恢复**　自动恢复点依赖当前 Windows 使用者，最多保留最近 7 个有变更的日期。恢复前可预览，只补入缺失记录，跳过已有记录和本机标记为已删除的记录。
@@ -50,25 +56,24 @@ VoiceSlate 是一款面向 Windows 的桌面语音输入工具。把光标放在
 - **导出阅读**　「完整文字导出」生成可直接阅读的 JSON 文件，内容是明文，不能用来恢复。工作数据库也没有整体加密，请妥善保管这些文件。
 - **从 0.1.27 升级**　首次启动会从 `voiceslate.db` 建立独立的 `voiceslate-growth.db`，保留旧库。之后两个版本各自新增的记录不会自动同步。回到旧版前，请先在新版另存加密备份。
 
-## 从源码验证体验版
+## 从源码构建和验证
 
 使用 Windows x64、Node.js 24、Rust 的 MSVC 工具链、Visual Studio C++ 生成工具和 WebView2。下面的命令在项目根目录执行。运行时使用本机安装的 Node.js，仓库不附带可执行文件。请使用独立的 Windows 测试环境，避免共用日常资料。
 
 ```powershell
 npm ci
-npm ci --prefix backend
-New-Item -ItemType Directory -Force tools/node-runtime
-Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination tools/node-runtime/node.exe
+npm run prepare:desktop
 npm run build
 npm test -- --maxWorkers=3
+node scripts/check-desktop-service.mjs
 Set-Location src-tauri
-cargo test --locked --lib
+cargo test --locked
 cargo build --release --locked --features custom-protocol --bin voiceslate
 ```
 
-生成的程序位于 `src-tauri/target/release/voiceslate.exe`。这里构建的是桌面程序，完整安装和签名流程仍需单独验证。可选的[声纹辅助服务](scripts/voiceprint_service.py)使用 [Resemblyzer](https://github.com/resemble-ai/Resemblyzer)，用于筛选参与个性化学习的内容，不能保证多人说话时只识别一个人。
+生成的程序位于 `src-tauri/target/release/voiceslate.exe`。请保留同目录中的 `resources`、启动脚本和其他运行文件，单独复制程序会缺少本机服务。完整安装和签名流程仍需单独验证。可选的[声纹辅助服务](scripts/voiceprint_service.py)使用 [Resemblyzer](https://github.com/resemble-ai/Resemblyzer)，用于筛选参与个性化学习的内容，不能保证多人说话时只识别一个人。
 
-本分支保留了原有的提示词、翻译、记忆和截图功能。儿童实验模块不是本次体验范围，未附带相关第三方素材。主分支的语音服务与启动方式见[运行约定](docs/VOICE_RUNTIME_CONTRACT_zh.md)，两套运行方式合并前需复测录音、长文本输出和启动流程。
+本版保留了提示词、翻译、记忆和截图功能。儿童实验模块未随本次桌面功能验收，第三方素材未随仓库分发。启动、语音服务、回填和回归要求见[运行约定](docs/VOICE_RUNTIME_CONTRACT_zh.md)。
 
 ## 项目资料
 

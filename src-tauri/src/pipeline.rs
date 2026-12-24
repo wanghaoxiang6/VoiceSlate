@@ -109,7 +109,29 @@ const CLIPBOARD_COPY_SETTLE_MS: u64 = 100;
 /// Interval for polling audio volume during recording.
 const VOLUME_POLL_INTERVAL_MS: u64 = 50;
 /// Timeout for STT finalization after recording stops.
-const STT_FINALIZE_TIMEOUT_SECS: u64 = 90;
+const STT_FINALIZE_TIMEOUT_SECS: u64 = 120;
+
+fn apply_stt_corrections(text: &str, config: &storage::AppConfig) -> String {
+    if !config.stt_correction_enabled {
+        return text.to_string();
+    }
+
+    config
+        .stt_corrections
+        .iter()
+        .filter(|item| item.enabled && !item.from.trim().is_empty())
+        .fold(text.to_string(), |current, item| {
+            current.replace(&item.from, &item.to)
+        })
+}
+
+fn choose_output_text(polished_text: String, fallback_stt_text: &str) -> String {
+    if polished_text.trim().is_empty() {
+        fallback_stt_text.to_string()
+    } else {
+        polished_text
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 struct AudioStats {
@@ -262,7 +284,10 @@ impl SessionSignal {
     }
 
     fn current(&self) -> Arc<SessionEnd> {
-        self.current.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.current
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     fn active(&self, id: &Arc<SessionEnd>) -> bool {
@@ -280,13 +305,19 @@ async fn confirm_recognition_retry() -> bool {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
             MessageBoxW, IDRETRY, MB_ICONWARNING, MB_RETRYCANCEL, MB_TOPMOST,
         };
-        let title: Vec<u16> = "VoiceSlate · 转写未完成".encode_utf16().chain([0]).collect();
+        let title: Vec<u16> = "VoiceSlate · 转写未完成"
+            .encode_utf16()
+            .chain([0])
+            .collect();
         let message: Vec<u16> = concat!(
             "未收到识别结果，录音仍在本次会话中。\n\n",
             "请确认网络已恢复，再点“重试”，无需重新录音。\n",
             "若服务端已收到上次请求，重试可能重复计费。\n\n",
             "点“取消”或退出程序将放弃这段录音。"
-        ).encode_utf16().chain([0]).collect();
+        )
+        .encode_utf16()
+        .chain([0])
+        .collect();
         unsafe {
             MessageBoxW(
                 std::ptr::null_mut(),
@@ -295,7 +326,9 @@ async fn confirm_recognition_retry() -> bool {
                 MB_RETRYCANCEL | MB_ICONWARNING | MB_TOPMOST,
             ) == IDRETRY
         }
-    }).await.unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -326,12 +359,17 @@ pub struct PipelineHandle {
 // 确认收到第一段录音数据，再允许界面显示录音中。静音数据也算设备已就绪。
 async fn open_microphone(
     config: AudioConfig,
-) -> Result<(AudioCaptureHandle, tokio::sync::mpsc::Receiver<Vec<u8>>, Vec<u8>)> {
+) -> Result<(
+    AudioCaptureHandle,
+    tokio::sync::mpsc::Receiver<Vec<u8>>,
+    Vec<u8>,
+)> {
     let (handle, mut receiver) = AudioCaptureHandle::start(config).map_err(|error| {
         tracing::error!("启动麦克风失败：{}", error);
         anyhow::anyhow!("麦克风不可用，请重连")
     })?;
-    let first = match tokio::time::timeout(std::time::Duration::from_secs(3), receiver.recv()).await {
+    let first = match tokio::time::timeout(std::time::Duration::from_secs(3), receiver.recv()).await
+    {
         Ok(Some(data)) if !data.is_empty() => data,
         Ok(_) => anyhow::bail!("麦克风不可用，请重连"),
         Err(_) => anyhow::bail!("麦克风无响应，请重试"),
@@ -407,8 +445,16 @@ impl PipelineHandle {
         // Unblock stop() if it's waiting on the active session's STT completion signal.
         self.stt_done.notify_current();
 
-        session.accumulated_text.lock().unwrap_or_else(|e| e.into_inner()).clear();
-        session.recorded_audio.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        session
+            .accumulated_text
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        session
+            .recorded_audio
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         *self
             .pending_quick_action
             .lock()
@@ -614,19 +660,28 @@ impl PipelineHandle {
     }
 
     pub async fn start_with_action(&self, action: QuickActionSpec) -> Result<()> {
-        self.start_session(Some(action),None).await
+        self.start_session(Some(action), None).await
     }
 
     pub async fn run_text_command(&self, text: String) -> Result<()> {
         let guard = self.pipeline_lock.lock().await;
-        if self.state.compare_exchange(
-            PipelineState::Idle.as_u8(), PipelineState::Transcribing.as_u8(),
-            Ordering::SeqCst, Ordering::SeqCst,
-        ).is_err() {
+        if self
+            .state
+            .compare_exchange(
+                PipelineState::Idle.as_u8(),
+                PipelineState::Transcribing.as_u8(),
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            )
+            .is_err()
+        {
             anyhow::bail!("请等当前录音处理完成");
         }
         let session = self.stt_done.begin_new_session();
-        *session.owner.lock().unwrap()=self.app_handle.state::<storage::HistoryStore>().current_scope();
+        *session.owner.lock().unwrap() = self
+            .app_handle
+            .state::<storage::HistoryStore>()
+            .current_scope();
         drop(guard);
         let config = self.load_config().await;
         let app_ctx = app_detector::detect_current_app();
@@ -642,33 +697,49 @@ impl PipelineHandle {
             None
         };
 
-        if !self.stt_done.active(&session) { return Ok(()); }
-        let result = self.process_transcription(text, None, config, app_ctx, dictionary_words, selected_text)
+        if !self.stt_done.active(&session) {
+            return Ok(());
+        }
+        let result = self
+            .process_transcription(text, None, config, app_ctx, dictionary_words, selected_text)
             .await;
-        if self.stt_done.active(&session) { self.set_state(PipelineState::Idle); }
+        if self.stt_done.active(&session) {
+            self.set_state(PipelineState::Idle);
+        }
         result
     }
 
     pub async fn start(&self) -> Result<()> {
-        self.start_session(None,None).await
+        self.start_session(None, None).await
     }
 
-    pub fn cancel_note(&self,key:&str){
-        let session=self.stt_done.current();
-        if session.note_key.lock().unwrap().as_deref()==Some(key)&&self.stt_done.active(&session){self.abort();}
+    pub fn cancel_note(&self, key: &str) {
+        let session = self.stt_done.current();
+        if session.note_key.lock().unwrap().as_deref() == Some(key)
+            && self.stt_done.active(&session)
+        {
+            self.abort();
+        }
     }
-    pub fn note_active(&self)->bool{
-        self.stt_done.current().note_key.lock().unwrap().is_some() && self.current_state()==PipelineState::Recording
+    pub fn note_active(&self) -> bool {
+        self.stt_done.current().note_key.lock().unwrap().is_some()
+            && self.current_state() == PipelineState::Recording
     }
-    pub async fn start_note(&self,key:String)->Result<()>{
-        self.start_session(None,Some(key)).await
+    pub async fn start_note(&self, key: String) -> Result<()> {
+        self.start_session(None, Some(key)).await
     }
 
-    async fn start_session(&self, action: Option<QuickActionSpec>,note_key:Option<String>) -> Result<()> {
+    async fn start_session(
+        &self,
+        action: Option<QuickActionSpec>,
+        note_key: Option<String>,
+    ) -> Result<()> {
         // Hold pipeline_lock for the entire setup so stop() cannot read
         // partially-initialised state (preloaded_config, audio_handle, etc.).
         let _guard = self.pipeline_lock.lock().await;
-        if note_key.is_some() && self.current_state()!=PipelineState::Idle {anyhow::bail!("请先完成当前录音");}
+        if note_key.is_some() && self.current_state() != PipelineState::Idle {
+            anyhow::bail!("请先完成当前录音");
+        }
 
         // Atomic CAS: only one caller can transition Idle → Recording
         if self
@@ -685,14 +756,17 @@ impl PipelineHandle {
         }
         // 先保留本次启动，供停止快捷键识别，暂不通知界面。
         let session_stt_done = self.stt_done.begin_new_session();
-        let history=self.app_handle.state::<storage::HistoryStore>();
-        *session_stt_done.owner.lock().unwrap()=history.current_scope();
-        let preview=note_key.is_some();
-        *session_stt_done.note_key.lock().unwrap()=note_key;
-        let _=self.app_handle.emit("growth:mode",preview);
+        let history = self.app_handle.state::<storage::HistoryStore>();
+        *session_stt_done.owner.lock().unwrap() = history.current_scope();
+        let preview = note_key.is_some();
+        *session_stt_done.note_key.lock().unwrap() = note_key;
+        let _ = self.app_handle.emit("growth:mode", preview);
         tracing::debug!("Created fresh STT completion signal for recording session");
 
-        *self.pending_quick_action.lock().unwrap_or_else(|e| e.into_inner()) = action;
+        *self
+            .pending_quick_action
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = action;
         let _ = self.app_handle.emit("stt:partial", "");
         let _ = self.app_handle.emit("stt:final", "");
 
@@ -702,8 +776,11 @@ impl PipelineHandle {
             .preloaded_config
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some(config_data.clone());
-        let target=app_detector::detect_current_app();
-        session_stt_done.private.store(preview||history.private_for(&target.app_name),Ordering::SeqCst);
+        let target = app_detector::detect_current_app();
+        session_stt_done.private.store(
+            preview || history.private_for(&target.app_name),
+            Ordering::SeqCst,
+        );
         *self
             .preloaded_app_ctx
             .lock()
@@ -734,7 +811,10 @@ impl PipelineHandle {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clone()
-        } else if config_data.stt_provider == "local-whisper" {
+        } else if matches!(
+            config_data.stt_provider.as_str(),
+            "local-whisper" | "cloud-opus"
+        ) {
             config_data.stt_api_key.clone()
         } else {
             self.app_handle
@@ -753,7 +833,10 @@ impl PipelineHandle {
         // Guard: empty API key — bail before starting audio (skip for cloud/local provider)
         if stt_api_key.trim().is_empty()
             && config_data.stt_provider != "cloud"
-            && config_data.stt_provider != "local-whisper"
+            && !matches!(
+                config_data.stt_provider.as_str(),
+                "local-whisper" | "cloud-opus"
+            )
         {
             let _ = self.app_handle.emit(
                 "pipeline:error",
@@ -775,41 +858,7 @@ impl PipelineHandle {
             return Ok(());
         }
 
-        // P0-3: Pre-connect STT provider before spawning task
-        let stt_config = SttConfig {
-            api_key: stt_api_key,
-            language: if config_data.stt_language == "multi" {
-                None
-            } else {
-                Some(config_data.stt_language.clone())
-            },
-            smart_format: true,
-            sample_rate: 16000,
-        };
-
-        let mut provider =
-            stt::create_provider(&config_data.stt_provider, Some(self.shared_client.clone()));
-        if let Err(e) = provider.connect(&stt_config).await {
-            tracing::error!("STT connect failed: {}", e);
-            let _ = self
-                .app_handle
-                .emit("pipeline:error", format!("STT connection failed: {e}"));
-            *self
-                .preloaded_config
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = None;
-            *self
-                .preloaded_app_ctx
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = None;
-            *self
-                .preloaded_dictionary
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = None;
-            self.set_state(PipelineState::Idle);
-            return Ok(());
-        }
-
+        // 先拿到第一段音频，再连接识别服务，连接期间到达的数据留在通道中。
         // Start audio capture on dedicated thread. If the user selected a
         // microphone in settings, use it instead of blindly trusting the
         // Windows default recording device.
@@ -849,6 +898,44 @@ impl PipelineHandle {
                 return Ok(());
             }
         };
+
+        if !self.stt_done.active(&session_stt_done) {
+            return Ok(());
+        }
+
+        let stt_config = SttConfig {
+            api_key: stt_api_key,
+            language: if config_data.stt_language == "multi" {
+                None
+            } else {
+                Some(config_data.stt_language.clone())
+            },
+            smart_format: true,
+            sample_rate: 16000,
+        };
+
+        let mut provider =
+            stt::create_provider(&config_data.stt_provider, Some(self.shared_client.clone()));
+        if let Err(e) = provider.connect(&stt_config).await {
+            tracing::error!("STT connect failed: {}", e);
+            let _ = self
+                .app_handle
+                .emit("pipeline:error", format!("STT connection failed: {e}"));
+            *self
+                .preloaded_config
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = None;
+            *self
+                .preloaded_app_ctx
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = None;
+            *self
+                .preloaded_dictionary
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = None;
+            self.set_state(PipelineState::Idle);
+            return Ok(());
+        }
 
         // Store the audio handle's volume reference.
         // Check abort_flag first — if abort() was called while we were connecting
@@ -913,9 +1000,11 @@ impl PipelineHandle {
         let app_handle = self.app_handle.clone();
         let stt_done = session_stt_done.clone();
         let recoverable = cfg!(target_os = "windows")
-            && matches!(config_data.stt_provider.as_str(), "volcengine-standard" | "volcengine-flash");
+            && matches!(
+                config_data.stt_provider.as_str(),
+                "cloud-opus" | "volcengine-standard" | "volcengine-flash"
+            );
         let session = self.stt_done.clone();
-
 
         tokio::spawn(async move {
             // 把用于确认启动的第一段数据按原顺序交给识别服务，避免丢掉开头。
@@ -1054,7 +1143,9 @@ impl PipelineHandle {
             .unwrap_or_else(|e| e.into_inner())
             .clone()
             .unwrap_or_default();
-        let selected_text = if config_data.selected_text_enabled && self.stt_done.current().note_key.lock().unwrap().is_none() {
+        let selected_text = if config_data.selected_text_enabled
+            && self.stt_done.current().note_key.lock().unwrap().is_none()
+        {
             tokio::time::sleep(std::time::Duration::from_millis(
                 SELECTED_TEXT_CAPTURE_DELAY_MS,
             ))
@@ -1182,10 +1273,18 @@ impl PipelineHandle {
         if !active() {
             return Ok(());
         }
-        let retry = stt_done.retry.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let retry = stt_done
+            .retry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
         if let Some(mut provider) = retry {
             // 识别服务已清空内部缓存。使用本轮保留的完整音频，不再次打开麦克风。
-            let audio = stt_done.recorded_audio.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let audio = stt_done
+                .recorded_audio
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
             loop {
                 if !active() {
                     return Ok(());
@@ -1195,7 +1294,11 @@ impl PipelineHandle {
                     return Ok(());
                 }
                 if !confirmed {
-                    stt_done.recorded_audio.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    stt_done
+                        .recorded_audio
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clear();
                     self.set_state(PipelineState::Idle);
                     return Ok(());
                 }
@@ -1214,7 +1317,10 @@ impl PipelineHandle {
                 }
                 match result {
                     Ok(Ok(Some(text))) if !text.trim().is_empty() => {
-                        *stt_done.accumulated_text.lock().unwrap_or_else(|e| e.into_inner()) = text.clone();
+                        *stt_done
+                            .accumulated_text
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner()) = text.clone();
                         let _ = self.app_handle.emit("stt:final", &text);
                         break;
                     }
@@ -1282,19 +1388,27 @@ impl PipelineHandle {
             return Ok(());
         }
 
-        let history=self.app_handle.state::<storage::HistoryStore>();
-        if history.current_scope()!=*stt_done.owner.lock().unwrap(){
-            self.set_state(PipelineState::Idle);return Ok(())
-        }
-        let note=stt_done.note_key.lock().unwrap().clone();
-        if let Some(key)=note{
-            if active(){let _=self.app_handle.emit_to("main","growth:preview",serde_json::json!({"key":key,"text":raw_text}));}
+        let history = self.app_handle.state::<storage::HistoryStore>();
+        if history.current_scope() != *stt_done.owner.lock().unwrap() {
             self.set_state(PipelineState::Idle);
-            return Ok(())
+            return Ok(());
         }
-        let private=stt_done.private.load(Ordering::SeqCst)||history.private_for(&app_ctx.app_name);
+        let note = stt_done.note_key.lock().unwrap().clone();
+        if let Some(key) = note {
+            if active() {
+                let _ = self.app_handle.emit_to(
+                    "main",
+                    "growth:preview",
+                    serde_json::json!({"key":key,"text":raw_text}),
+                );
+            }
+            self.set_state(PipelineState::Idle);
+            return Ok(());
+        }
+        let private =
+            stt_done.private.load(Ordering::SeqCst) || history.private_for(&app_ctx.app_name);
         let Some((effective_raw_text, selected_text, action)) = self.resolve_quick_action(
-            raw_text.clone(),
+            apply_stt_corrections(&raw_text, &config),
             selected_text,
             &config,
             pending_action,
@@ -1332,7 +1446,12 @@ impl PipelineHandle {
             || config.translate_enabled
             || config.prompt_mode != "direct";
 
-        if action_requires_llm && pre_llm.is_none() {
+        if action_requires_llm
+            && pre_llm.is_none()
+            && (action.kind != QuickActionKind::Dictation
+                || translate_enabled
+                || prompt_mode != "direct")
+        {
             let _ = self
                 .app_handle
                 .emit("pipeline:error", "LLM API key is not configured.");
@@ -1385,7 +1504,9 @@ impl PipelineHandle {
                     let _ = app_handle.emit("llm:chunk", chunk);
                 }
             });
-            let memory_context = if private {None} else {
+            let memory_context = if private {
+                None
+            } else {
                 let remote = memory::fetch_memory_context(
                     &self.shared_client,
                     &effective_raw_text,
@@ -1430,7 +1551,9 @@ impl PipelineHandle {
                 memory_context,
             };
 
-            if !active() { return Ok(()); }
+            if !active() {
+                return Ok(());
+            }
             match provider.polish(&llm_config, &req, Some(&on_chunk)).await {
                 Ok(response) => {
                     // Check abort after LLM returns — skip output if cancelled during polish
@@ -1438,13 +1561,16 @@ impl PipelineHandle {
                         tracing::info!("Pipeline aborted after LLM polish, skipping output");
                         return Ok(());
                     }
-                    final_text = response.polished_text;
+                    final_text = choose_output_text(response.polished_text, &effective_raw_text);
                     llm_elapsed = llm_start.elapsed();
                     should_remember_exchange = voice_allows_learning;
 
                     if should_show_answer_popup {
                         let _ = self.emit_quick_answer(&effective_raw_text, &final_text);
-                    } else if let Err(e) = self.output_text(&final_text, &app_ctx, &config, &stt_done).await {
+                    } else if let Err(e) = self
+                        .output_text(&final_text, &app_ctx, &config, &stt_done)
+                        .await
+                    {
                         tracing::error!("Output failed: {}", e);
                         let _ = self
                             .app_handle
@@ -1466,7 +1592,10 @@ impl PipelineHandle {
                         .emit("pipeline:error", format!("LLM polishing failed: {e}"));
                     if should_show_answer_popup {
                         let _ = self.emit_quick_answer(&effective_raw_text, &final_text);
-                    } else if let Err(e) = self.output_text(&final_text, &app_ctx, &config, &stt_done).await {
+                    } else if let Err(e) = self
+                        .output_text(&final_text, &app_ctx, &config, &stt_done)
+                        .await
+                    {
                         tracing::error!("Output failed: {}", e);
                         let _ = self
                             .app_handle
@@ -1484,7 +1613,10 @@ impl PipelineHandle {
             final_text = effective_raw_text.clone();
             if should_show_answer_popup {
                 let _ = self.emit_quick_answer(&effective_raw_text, &final_text);
-            } else if let Err(e) = self.output_text(&final_text, &app_ctx, &config, &stt_done).await {
+            } else if let Err(e) = self
+                .output_text(&final_text, &app_ctx, &config, &stt_done)
+                .await
+            {
                 tracing::error!("Output failed: {}", e);
                 let _ = self
                     .app_handle
@@ -1492,7 +1624,9 @@ impl PipelineHandle {
             }
         }
 
-        if !active() { return Ok(()); }
+        if !active() {
+            return Ok(());
+        }
         let total_elapsed = stop_start.elapsed();
 
         tracing::info!(
@@ -1516,8 +1650,40 @@ impl PipelineHandle {
 
         // 仅输入模式不写历史，也不进入本地和远程记忆。
         if private || history.private_for(&app_ctx.app_name) {
-            if active(){self.set_state(PipelineState::Idle);}
-            return Ok(())
+            if active() {
+                self.set_state(PipelineState::Idle);
+            }
+            return Ok(());
+        }
+        // 只有主动开启的普通听写才投递样本。私密输入和进展预览已提前返回。
+        if config.voice_profile_enabled
+            && active()
+            && history.current_scope() == *stt_done.owner.lock().unwrap()
+        {
+            let pcm = std::mem::take(
+                &mut *stt_done
+                    .recorded_audio
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            );
+            let candidate = crate::voice_profile::VoiceProfileCandidate {
+                pcm,
+                raw_text: raw_text.clone(),
+                final_text: final_text.clone(),
+                duration_ms: Some(audio_stats.duration_ms),
+                stt_provider: config.stt_provider.clone(),
+                llm_provider: config.llm_provider.clone(),
+                app_name: app_ctx.app_name.clone(),
+                app_type: format!("{:?}", app_ctx.app_type),
+            };
+            let voice_config = config.clone();
+            tokio::task::spawn_blocking(move || {
+                if let Err(error) =
+                    crate::voice_profile::enqueue_candidate(&voice_config, candidate)
+                {
+                    tracing::warn!("未能保存可选声纹样本：{}", error);
+                }
+            });
         }
         // Save to history
         let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
@@ -1547,8 +1713,10 @@ impl PipelineHandle {
             )
             .await
         {
-            tracing::error!("历史记录写入失败: {}",e);
-            let _=self.app_handle.emit("pipeline:error","文字已输出，历史保存失败，请检查磁盘空间");
+            tracing::error!("历史记录写入失败: {}", e);
+            let _ = self
+                .app_handle
+                .emit("pipeline:error", "文字已输出，历史保存失败，请检查磁盘空间");
         } else if config.long_term_memory_enabled && voice_allows_learning {
             let dictionary = self
                 .app_handle
@@ -1576,7 +1744,9 @@ impl PipelineHandle {
             .await;
         }
 
-        if active() { self.set_state(PipelineState::Idle); }
+        if active() {
+            self.set_state(PipelineState::Idle);
+        }
         Ok(())
     }
 
@@ -1690,7 +1860,12 @@ impl PipelineHandle {
             || config.translate_enabled
             || config.prompt_mode != "direct";
 
-        if action_requires_llm && pre_llm.is_none() {
+        if action_requires_llm
+            && pre_llm.is_none()
+            && (action.kind != QuickActionKind::Dictation
+                || translate_enabled
+                || prompt_mode != "direct")
+        {
             let _ = self
                 .app_handle
                 .emit("pipeline:error", "LLM API key is not configured.");
@@ -1699,7 +1874,10 @@ impl PipelineHandle {
 
         let final_text;
         let llm_elapsed;
-        let private=self.app_handle.state::<storage::HistoryStore>().private_for(&app_ctx.app_name);
+        let private = self
+            .app_handle
+            .state::<storage::HistoryStore>()
+            .private_for(&app_ctx.app_name);
         let mut should_remember_exchange = false;
         let account_user_id = self
             .app_handle
@@ -1727,7 +1905,9 @@ impl PipelineHandle {
                     let _ = app_handle.emit("llm:chunk", chunk);
                 }
             });
-            let memory_context = if private {None} else {
+            let memory_context = if private {
+                None
+            } else {
                 let remote = memory::fetch_memory_context(
                     &self.shared_client,
                     &effective_raw_text,
@@ -1778,7 +1958,7 @@ impl PipelineHandle {
                         tracing::info!("Pipeline aborted after LLM polish, skipping output");
                         return Ok(());
                     }
-                    final_text = response.polished_text;
+                    final_text = choose_output_text(response.polished_text, &effective_raw_text);
                     llm_elapsed = llm_start.elapsed();
                     should_remember_exchange = true;
                 }
@@ -1802,14 +1982,19 @@ impl PipelineHandle {
 
         if should_show_answer_popup {
             let _ = self.emit_quick_answer(&effective_raw_text, &final_text);
-        } else if let Err(error) = self.output_text(&final_text, &app_ctx, &config, &session).await {
+        } else if let Err(error) = self
+            .output_text(&final_text, &app_ctx, &config, &session)
+            .await
+        {
             tracing::error!("Output failed: {}", error);
             let _ = self
                 .app_handle
                 .emit("pipeline:error", format!("Output failed: {error}"));
         }
 
-        if !self.stt_done.active(&session) { return Ok(()); }
+        if !self.stt_done.active(&session) {
+            return Ok(());
+        }
         let total_elapsed = stop_start.elapsed();
         tracing::info!(
             "[Pipeline Timing] Total stop(): {}ms (STT: {}ms, LLM: {}ms, Output+Save: {}ms)",
@@ -1831,9 +2016,16 @@ impl PipelineHandle {
             }),
         );
 
-        if private || self.app_handle.state::<storage::HistoryStore>().private_for(&app_ctx.app_name) {
-            if self.stt_done.active(&session){self.set_state(PipelineState::Idle);}
-            return Ok(())
+        if private
+            || self
+                .app_handle
+                .state::<storage::HistoryStore>()
+                .private_for(&app_ctx.app_name)
+        {
+            if self.stt_done.active(&session) {
+                self.set_state(PipelineState::Idle);
+            }
+            return Ok(());
         }
         let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
         let entry = storage::HistoryEntry {
@@ -1862,8 +2054,10 @@ impl PipelineHandle {
             )
             .await
         {
-            tracing::error!("历史写入失败: {}",error);
-            let _=self.app_handle.emit("pipeline:error","历史保存失败，请检查磁盘空间");
+            tracing::error!("历史写入失败: {}", error);
+            let _ = self
+                .app_handle
+                .emit("pipeline:error", "历史保存失败，请检查磁盘空间");
         } else if config.long_term_memory_enabled {
             let dictionary = self
                 .app_handle
@@ -2030,7 +2224,12 @@ impl PipelineHandle {
         config: &storage::AppConfig,
         session: &Arc<SessionEnd>,
     ) -> Result<()> {
-        if !self.stt_done.active(session) { return Ok(()); }
+        if !self.stt_done.active(session) {
+            return Ok(());
+        }
+        if app_detector::is_self_context(app_ctx) {
+            anyhow::bail!("请先把光标放到需要输入的窗口，文字已保留在本次结果中");
+        }
         self.set_state(PipelineState::Outputting);
 
         let mode = if config.output_mode == "keyboard" {
@@ -2072,7 +2271,9 @@ impl PipelineHandle {
             }
         }
 
-        if !self.stt_done.active(session) { return Ok(()); }
+        if !self.stt_done.active(session) {
+            return Ok(());
+        }
         let output = output::create_output(mode);
         output.type_text(text).await?;
 
@@ -2094,16 +2295,14 @@ impl PipelineHandle {
                 let base = crate::api_base_url();
                 format!("{}/api/proxy/stt", base)
             }
-            "volcengine-flash" => {
-                "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash".to_string()
-            }
-            "volcengine-standard" => {
-                "https://openspeech.bytedance.com/api/v3/auc/bigmodel/submit".to_string()
-            }
-            "glm-asr" => "https://open.bigmodel.cn/api/paas/v4/audio/transcriptions".to_string(),
-            "openai-whisper" => "https://api.openai.com/v1/audio/transcriptions".to_string(),
-            "groq-whisper" => "https://api.groq.com/openai/v1/audio/transcriptions".to_string(),
-            "siliconflow" => "https://api.siliconflow.cn/v1/audio/transcriptions".to_string(),
+            "cloud-opus"
+            | "local-whisper"
+            | "volcengine-flash"
+            | "volcengine-standard"
+            | "glm-asr"
+            | "openai-whisper"
+            | "groq-whisper"
+            | "siliconflow" => "http://127.0.0.1:8788/health".to_string(),
             "deepgram" => "https://api.deepgram.com/v1/listen".to_string(),
             "assemblyai" => "https://api.assemblyai.com/v2/transcript".to_string(),
             _ => {
@@ -2153,6 +2352,60 @@ fn fallback_prompt_mode(current: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::{AppConfig, SttCorrection};
+
+    #[test]
+    fn stt_corrections_are_explicit_and_ordered() {
+        let config = AppConfig {
+            stt_correction_enabled: true,
+            stt_corrections: vec![SttCorrection {
+                from: "字幕 by 索兰娅".to_string(),
+                to: "非常多错误".to_string(),
+                enabled: true,
+            }],
+            ..AppConfig::default()
+        };
+
+        assert_eq!(
+            apply_stt_corrections("这里有字幕 by 索兰娅", &config),
+            "这里有非常多错误"
+        );
+    }
+
+    #[test]
+    fn stt_corrections_do_not_run_when_disabled() {
+        let config = AppConfig {
+            stt_correction_enabled: false,
+            stt_corrections: vec![SttCorrection {
+                from: "错词".to_string(),
+                to: "正词".to_string(),
+                enabled: true,
+            }],
+            ..AppConfig::default()
+        };
+
+        assert_eq!(apply_stt_corrections("错词", &config), "错词");
+    }
+
+    #[test]
+    fn output_text_falls_back_when_llm_returns_empty() {
+        assert_eq!(
+            choose_output_text(String::new(), "corrected stt"),
+            "corrected stt"
+        );
+        assert_eq!(
+            choose_output_text("   \n\t".to_string(), "corrected stt"),
+            "corrected stt"
+        );
+    }
+
+    #[test]
+    fn output_text_keeps_non_empty_llm_result() {
+        assert_eq!(
+            choose_output_text("polished text".to_string(), "corrected stt"),
+            "polished text"
+        );
+    }
 
     #[test]
     fn fallback_prompt_mode_defaults_to_codex_for_unknown_modes() {
@@ -2189,13 +2442,19 @@ mod tests {
             .expect("tokio runtime");
 
         runtime.block_on(async move {
-            tokio::time::timeout(std::time::Duration::from_millis(20), current.done.notified())
-                .await
-                .expect("current session should be notified");
+            tokio::time::timeout(
+                std::time::Duration::from_millis(20),
+                current.done.notified(),
+            )
+            .await
+            .expect("current session should be notified");
             assert!(
-                tokio::time::timeout(std::time::Duration::from_millis(20), previous.done.notified())
-                    .await
-                    .is_err(),
+                tokio::time::timeout(
+                    std::time::Duration::from_millis(20),
+                    previous.done.notified()
+                )
+                .await
+                .is_err(),
                 "previous session should stay pending"
             );
         });

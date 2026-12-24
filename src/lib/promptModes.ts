@@ -116,10 +116,7 @@ export function getPromptModeDescription(
   }
 }
 
-export function getPromptRoleLabel(
-  role: PromptRole | string | null | undefined,
-  isZh: boolean,
-) {
+export function getPromptRoleLabel(role: PromptRole | string | null | undefined, isZh: boolean) {
   const option = PROMPT_ROLE_OPTIONS.find((item) => item.value === role)
   if (!option) {
     return isZh ? '通用' : 'General'
@@ -133,7 +130,9 @@ export function getPromptRoleDescription(
 ) {
   const option = PROMPT_ROLE_OPTIONS.find((item) => item.value === role)
   if (!option) {
-    return isZh ? '保持通用型 Prompt，不额外加入特定角色视角。' : 'Keep the prompt broadly useful without adding a role-specific lens.'
+    return isZh
+      ? '保持通用型 Prompt，不额外加入特定角色视角。'
+      : 'Keep the prompt broadly useful without adding a role-specific lens.'
   }
   return isZh ? option.zhDescription : option.description
 }

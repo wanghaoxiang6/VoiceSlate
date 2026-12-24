@@ -1,10 +1,6 @@
 import { type MouseEvent, type PointerEvent } from 'react'
 
-import {
-  PET_STATE_ROWS,
-  type ChildPetConfig,
-  type PetAnimationState,
-} from './petCatalog'
+import { PET_STATE_ROWS, type ChildPetConfig, type PetAnimationState } from './petCatalog'
 
 export function PetSprite({
   pet,
@@ -25,12 +21,8 @@ export function PetSprite({
 }) {
   const frame = 0
   const row = PET_STATE_ROWS[state]
-  const backgroundSize = `${pet.cols * pet.frameWidth}px ${
-    pet.rows * pet.frameHeight
-  }px`
-  const backgroundPosition = `-${frame * pet.frameWidth}px -${
-    row * pet.frameHeight
-  }px`
+  const backgroundSize = `${pet.cols * pet.frameWidth}px ${pet.rows * pet.frameHeight}px`
+  const backgroundPosition = `-${frame * pet.frameWidth}px -${row * pet.frameHeight}px`
 
   return (
     <button

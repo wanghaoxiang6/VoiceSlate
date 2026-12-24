@@ -23,7 +23,8 @@
   "author": "VoiceSlate Contributors",
   "license": "MIT",
   "scripts": {
-    "backend:start": "node ./backend/server.mjs",
+    "prepare:desktop": "npm ci --prefix resources/backend && node scripts/prepare-desktop.mjs",
+    "backend:start": "node ./resources/backend/server.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

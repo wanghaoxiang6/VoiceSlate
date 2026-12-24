@@ -13,9 +13,9 @@ async function syncAccountContext(user: AuthUser | null, plan: 'free' | 'pro') {
     userId: user?.id ?? null,
     plan,
   })
-  const activeAccount=user?.id ?? null
-  if(lastAccount!==activeAccount){
-    lastAccount=activeAccount
+  const activeAccount = user?.id ?? null
+  if (lastAccount !== activeAccount) {
+    lastAccount = activeAccount
     window.dispatchEvent(new Event('vs-account-synced'))
   }
 }

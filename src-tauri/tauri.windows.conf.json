@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../tools/node-runtime/node.exe": "resources/node-runtime/node.exe",
+      "../scripts/launch-voiceslate-local.ps1": "launch-voiceslate-local.ps1",
+      "../scripts/launch-voiceslate-local.vbs": "launch-voiceslate-local.vbs"
+    }
+  }
+}

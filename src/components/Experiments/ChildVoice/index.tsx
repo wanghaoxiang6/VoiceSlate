@@ -48,9 +48,7 @@ export function ChildVoiceExperiment() {
               <div className="text-xs font-semibold uppercase tracking-[0.24em] text-[#64748b]">
                 Child Prompt Builder
               </div>
-              <h1 className="text-[26px] font-bold text-[#0f172a]">
-                先聊清楚，再生成给 AI 的任务
-              </h1>
+              <h1 className="text-[26px] font-bold text-[#0f172a]">先聊清楚，再生成给 AI 的任务</h1>
               <p className="text-sm text-[#475569]">
                 我会少问几个关键问题，信息够了就整理成可以复制的 prompt。
               </p>
@@ -64,9 +62,7 @@ export function ChildVoiceExperiment() {
                   onClick={() =>
                     isSpeakingReply
                       ? stopReplyPlayback()
-                      : void speakReply(
-                          buildSpokenReply(lastChildResponse, activeFollowUp)
-                        )
+                      : void speakReply(buildSpokenReply(lastChildResponse, activeFollowUp))
                   }
                   className="rounded-full border border-[#cbd5e1] bg-white px-4 py-2 text-sm font-medium text-[#0f172a] transition-colors hover:bg-[#f1f5f9]"
                 >
@@ -84,27 +80,15 @@ export function ChildVoiceExperiment() {
           </div>
         </header>
 
-        <div
-          ref={messagesRef}
-          className="flex-1 overflow-y-auto bg-[#f3f7fc] px-5 py-5"
-        >
+        <div ref={messagesRef} className="flex-1 overflow-y-auto bg-[#f3f7fc] px-5 py-5">
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
             {conversation.map((item) => (
-              <ChatBubble
-                key={item.id}
-                role={item.role}
-                text={item.text}
-                tone={item.tone}
-              />
+              <ChatBubble key={item.id} role={item.role} text={item.text} tone={item.tone} />
             ))}
 
-            {loading && !isSpeakingReply ? (
-              <CenteredActivity label={workingStatus} />
-            ) : null}
+            {loading && !isSpeakingReply ? <CenteredActivity label={workingStatus} /> : null}
 
-            {isSpeakingReply ? (
-              <CenteredActivity label="正在朗读" mode="speaking" />
-            ) : null}
+            {isSpeakingReply ? <CenteredActivity label="正在朗读" mode="speaking" /> : null}
           </div>
         </div>
 
@@ -158,9 +142,7 @@ export function ChildVoiceExperiment() {
                   <button
                     type="button"
                     onClick={() =>
-                      recorder.listening
-                        ? void handleStopListening()
-                        : void handleStartListening()
+                      recorder.listening ? void handleStopListening() : void handleStartListening()
                     }
                     disabled={loading || recorder.loading}
                     className={`rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${

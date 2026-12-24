@@ -13,15 +13,11 @@ export function formatDuration(ms: number, isZh: boolean) {
   const seconds = totalSeconds % 60
 
   if (hours > 0) {
-    return isZh
-      ? `${hours} 小时 ${minutes} 分`
-      : `${hours}h ${minutes}m`
+    return isZh ? `${hours} 小时 ${minutes} 分` : `${hours}h ${minutes}m`
   }
 
   if (minutes > 0) {
-    return isZh
-      ? `${minutes} 分 ${seconds} 秒`
-      : `${minutes}m ${seconds}s`
+    return isZh ? `${minutes} 分 ${seconds} 秒` : `${minutes}m ${seconds}s`
   }
 
   return isZh ? `${seconds} 秒` : `${seconds}s`

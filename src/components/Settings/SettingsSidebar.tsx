@@ -24,9 +24,7 @@ export function SettingsSidebar({ activePane, onSelect }: Props) {
 
   return (
     <div className="w-[200px] h-full jelly-surface-flat border-r border-border flex flex-col py-4 px-2 gap-0.5">
-      <h2 className="app-subsection-title text-text-primary px-3 pb-3">
-        {t('settings.title')}
-      </h2>
+      <h2 className="app-subsection-title text-text-primary px-3 pb-3">{t('settings.title')}</h2>
       {PANES.map((pane) => {
         const Icon = pane.icon
         const isActive = activePane === pane.id

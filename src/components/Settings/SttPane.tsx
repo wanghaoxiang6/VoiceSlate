@@ -5,14 +5,20 @@ import { useAuthStore } from '../../stores/authStore'
 import { STT_PROVIDERS, LANGUAGES } from '../../lib/constants'
 import {
   benchSttConnection,
+  getSttCorrectionSuggestions,
+  markSttCorrectionSuggestion,
+  updateConfig as saveAppConfig,
+  type SttCorrectionSuggestion,
   listAudioInputDevices,
   measureAudioInputHealth,
   recoverSttApiKey,
   testSttConnection,
   type AudioInputHealthReport,
 } from '../../lib/tauri'
+import { Toggle } from './shared/Toggle'
+import { toast } from '../Toast'
 import { FormField } from './shared/FormField'
-import { CheckCircle2, XCircle, Loader2, Crown } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, Crown, Plus, Ban } from 'lucide-react'
 
 export function SttPane() {
   const config = useAppStore((s) => s.config)
@@ -23,6 +29,62 @@ export function SttPane() {
   const setSttLatencyMs = useAppStore((s) => s.setSttLatencyMs)
   const { user, plan } = useAuthStore()
   const { t } = useTranslation()
+  const setSavedConfig = useAppStore((s) => s.setSavedConfig)
+  const [suggestions, setSuggestions] = useState<SttCorrectionSuggestion[]>([])
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false)
+
+  const loadSuggestions = async () => {
+    setSuggestionsLoading(true)
+    try {
+      setSuggestions((await getSttCorrectionSuggestions(1, 12)) ?? [])
+    } catch (err) {
+      console.error('Failed to load STT correction suggestions:', err)
+    } finally {
+      setSuggestionsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadSuggestions()
+  }, [])
+
+  const acceptSuggestion = async (suggestion: SttCorrectionSuggestion) => {
+    const exists = config.stt_corrections.some(
+      (item) => item.from === suggestion.wrong_text && item.to === suggestion.correct_text,
+    )
+    const nextConfig = {
+      ...config,
+      stt_correction_enabled: true,
+      stt_corrections: exists
+        ? config.stt_corrections
+        : [
+            ...config.stt_corrections,
+            { from: suggestion.wrong_text, to: suggestion.correct_text, enabled: true },
+          ],
+    }
+    try {
+      await saveAppConfig(nextConfig)
+      updateConfig(nextConfig)
+      setSavedConfig(nextConfig)
+      await markSttCorrectionSuggestion(suggestion.id, 'accepted')
+      await loadSuggestions()
+      toast.success('已添加纠错规则')
+    } catch (err) {
+      console.error('Failed to accept STT correction suggestion:', err)
+      toast.error('未能添加纠错规则')
+    }
+  }
+
+  const ignoreSuggestion = async (suggestion: SttCorrectionSuggestion) => {
+    try {
+      await markSttCorrectionSuggestion(suggestion.id, 'ignored')
+      await loadSuggestions()
+    } catch (err) {
+      console.error('Failed to ignore STT correction suggestion:', err)
+      toast.error('未能忽略建议')
+    }
+  }
+
   const [audioDevices, setAudioDevices] = useState<string[]>([])
   const [audioHealth, setAudioHealth] = useState<AudioInputHealthReport | null>(null)
   const [audioHealthStatus, setAudioHealthStatus] = useState<'idle' | 'testing' | 'error'>('idle')
@@ -35,7 +97,8 @@ export function SttPane() {
     !config.stt_api_key.trim() || config.stt_api_key.trim() === 'local-whisper'
 
   const recoverKeyIfNeeded = async (provider: typeof config.stt_provider) => {
-    if (provider === 'local-whisper' || provider === 'cloud') return null
+    if (provider === 'local-whisper' || provider === 'cloud-opus' || provider === 'cloud')
+      return null
     if (!hasPlaceholderKey) return config.stt_api_key
     const recovered = await recoverSttApiKey(provider)
     if (recovered) {
@@ -89,9 +152,7 @@ export function SttPane() {
       console.error('[STT Test] Error:', err)
       setSttTestStatus('error')
       const detail = err instanceof Error ? err.message : String(err)
-      setSttErrorDetail(
-        isVolcengineStt ? formatVolcengineErrorDetail(detail, t) : detail,
-      )
+      setSttErrorDetail(isVolcengineStt ? formatVolcengineErrorDetail(detail, t) : detail)
     }
   }
 
@@ -123,7 +184,12 @@ export function SttPane() {
           onChange={async (e) => {
             const provider = e.target.value as typeof config.stt_provider
             updateConfig({ stt_provider: provider })
-            if (provider !== 'local-whisper' && provider !== 'cloud' && hasPlaceholderKey) {
+            if (
+              provider !== 'local-whisper' &&
+              provider !== 'cloud-opus' &&
+              provider !== 'cloud' &&
+              hasPlaceholderKey
+            ) {
               const recovered = await recoverSttApiKey(provider)
               if (recovered) {
                 updateConfig({ stt_api_key: recovered })
@@ -299,6 +365,141 @@ export function SttPane() {
           ))}
         </select>
       </FormField>
+      <div className="border border-border rounded-[10px] px-3 py-3 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium text-text-primary">
+              {t('settings.voiceProfileSlot')}
+            </div>
+            <p className="text-[11px] text-text-tertiary mt-1">
+              {t('settings.voiceProfileSlotDesc')}
+            </p>
+          </div>
+          <Toggle
+            checked={config.voice_profile_enabled}
+            onChange={(checked) => updateConfig({ voice_profile_enabled: checked })}
+          />
+        </div>
+
+        {config.voice_profile_enabled && (
+          <div className="space-y-3 pt-1">
+            <FormField label={t('settings.voiceProfileInboxDir')}>
+              <input
+                type="text"
+                value={config.voice_profile_inbox_dir}
+                onChange={(e) => updateConfig({ voice_profile_inbox_dir: e.target.value })}
+                placeholder={t('settings.voiceProfileInboxPlaceholder')}
+                className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+              />
+              <p className="text-[11px] text-text-tertiary mt-1.5">
+                {t('settings.voiceProfileInboxHint')}
+              </p>
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label={t('settings.voiceProfileMinDuration')}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    step={0.5}
+                    value={config.voice_profile_min_duration_seconds}
+                    onChange={(e) =>
+                      updateConfig({
+                        voice_profile_min_duration_seconds: Number(e.target.value) || 3,
+                      })
+                    }
+                    className="w-full px-3 py-2.5 bg-bg-secondary border border-border rounded-[10px] text-[13px] text-text-primary outline-none focus:border-border-focus transition-colors"
+                  />
+                  <span className="text-[12px] text-text-tertiary">s</span>
+                </div>
+              </FormField>
+
+              <FormField label={t('settings.voiceProfileMinQuality')}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={config.voice_profile_min_quality_score}
+                    onChange={(e) =>
+                      updateConfig({
+                        voice_profile_min_quality_score: Number(e.target.value),
+                      })
+                    }
+                    className="flex-1 accent-accent"
+                  />
+                  <span className="text-[12px] text-text-secondary font-mono w-9 text-right">
+                    {config.voice_profile_min_quality_score.toFixed(2)}
+                  </span>
+                </div>
+              </FormField>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="border border-border rounded-[10px] px-3 py-3 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-[13px] font-medium text-text-primary">纠错建议</div>
+            <p className="text-[11px] text-text-tertiary">
+              修改历史文字后可在此确认。确认后的替换规则会用于这台电脑上的后续听写。
+            </p>
+          </div>
+          <button
+            onClick={loadSuggestions}
+            disabled={suggestionsLoading}
+            className="px-2.5 py-1.5 rounded-[8px] text-[11px] text-text-secondary bg-bg-primary border border-border cursor-pointer disabled:opacity-50"
+          >
+            {suggestionsLoading ? '读取中' : '刷新'}
+          </button>
+        </div>
+
+        {suggestions.length === 0 ? (
+          <p className="text-[12px] text-text-secondary">暂无待确认的纠错建议。</p>
+        ) : (
+          <div className="space-y-2">
+            {suggestions.map((suggestion) => (
+              <div
+                key={suggestion.id}
+                className="rounded-[10px] bg-bg-secondary border border-border px-3 py-2.5 space-y-2"
+              >
+                <div className="grid gap-1 text-[12px]">
+                  <p className="text-text-tertiary">
+                    原文 <span className="text-text-secondary">({suggestion.source_count}x)</span>
+                  </p>
+                  <p className="text-text-primary whitespace-pre-wrap break-words">
+                    {suggestion.wrong_text}
+                  </p>
+                  <p className="text-text-tertiary">更正为</p>
+                  <p className="text-text-primary whitespace-pre-wrap break-words">
+                    {suggestion.correct_text}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => acceptSuggestion(suggestion)}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[11px] text-white bg-accent border-none cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    确认添加
+                  </button>
+                  <button
+                    onClick={() => ignoreSuggestion(suggestion)}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[11px] text-text-secondary bg-bg-primary border border-border cursor-pointer"
+                  >
+                    <Ban size={12} />
+                    忽略
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

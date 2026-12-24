@@ -91,19 +91,27 @@ export function MemoryPanel({
           <div className="mt-5 grid gap-3 lg:grid-cols-2">
             <TagCard
               title={isZh ? '常见工作主题' : 'Focus themes'}
-              items={memoryCenter?.profile.focus_themes.map((item) => `${item.label} · ${item.score}`) ?? []}
+              items={
+                memoryCenter?.profile.focus_themes.map((item) => `${item.label} · ${item.score}`) ??
+                []
+              }
               emptyLabel={isZh ? '还在学习中' : 'Still learning'}
             />
             <TagCard
               title={isZh ? '表达偏好' : 'Expression preferences'}
               items={
-                memoryCenter?.profile.expression_preferences.map((item) => `${item.label} · ${item.score}`) ?? []
+                memoryCenter?.profile.expression_preferences.map(
+                  (item) => `${item.label} · ${item.score}`,
+                ) ?? []
               }
               emptyLabel={isZh ? '还没有稳定偏好' : 'No stable preference yet'}
             />
             <TagCard
               title={isZh ? '行业/领域术语' : 'Domain terms'}
-              items={memoryCenter?.profile.domain_terms.map((item) => `${item.term} · ${item.count}`) ?? []}
+              items={
+                memoryCenter?.profile.domain_terms.map((item) => `${item.term} · ${item.count}`) ??
+                []
+              }
               emptyLabel={isZh ? '术语还不够多' : 'Not enough terms yet'}
             />
             <TagCard
@@ -234,7 +242,15 @@ function ProfileMetric({ label, value }: { label: string; value: string }) {
   )
 }
 
-function TagCard({ title, items, emptyLabel }: { title: string; items: string[]; emptyLabel: string }) {
+function TagCard({
+  title,
+  items,
+  emptyLabel,
+}: {
+  title: string
+  items: string[]
+  emptyLabel: string
+}) {
   return (
     <div className="jelly-card ui-bubble-card-subtle rounded-[18px] border border-border bg-bg-secondary/55 p-4">
       <p className="text-[13px] font-medium text-text-primary">{title}</p>

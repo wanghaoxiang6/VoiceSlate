@@ -72,10 +72,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": [
-      "../backend",
-      "../tools/node-runtime/node.exe"
-    ],
+    "resources": {
+      "../resources/backend/server.mjs": "resources/backend/server.mjs",
+      "../resources/backend/encode_opus.py": "resources/backend/encode_opus.py",
+      "../resources/backend/package.json": "resources/backend/package.json",
+      "../resources/backend/node_modules/": "resources/backend/node_modules/"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

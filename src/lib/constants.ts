@@ -31,6 +31,7 @@ export const STT_PROVIDERS = [
   { value: 'cloud', label: 'VoiceSlate 托管试用' },
   { value: 'volcengine-flash', label: 'Volcengine 极速识别' },
   { value: 'volcengine-standard', label: 'Volcengine 高精度识别' },
+  { value: 'cloud-opus', label: 'Cloud Opus' },
   { value: 'local-whisper', label: 'Local Whisper' },
   { value: 'deepgram', label: 'Deepgram Nova-3' },
   { value: 'assemblyai', label: 'AssemblyAI' },

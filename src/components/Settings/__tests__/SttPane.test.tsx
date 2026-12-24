@@ -43,8 +43,13 @@ const mockAppStore = {
     stt_api_key: '',
     stt_language: 'en',
     audio_input_device: '',
+    stt_corrections: [],
+    voice_profile_enabled: false,
+    voice_profile_min_duration_seconds: 3,
+    voice_profile_min_quality_score: 0.65,
   },
   updateConfig: vi.fn(),
+  setSavedConfig: vi.fn(),
   sttTestStatus: 'idle' as 'idle' | 'testing' | 'success' | 'error',
   setSttTestStatus: vi.fn(),
   sttLatencyMs: null as number | null,
@@ -78,6 +83,7 @@ describe('SttPane', () => {
   beforeEach(() => {
     // Reset mock store state
     mockAppStore.config = {
+      ...mockAppStore.config,
       stt_provider: 'deepgram',
       stt_api_key: '',
       stt_language: 'en',
@@ -90,6 +96,7 @@ describe('SttPane', () => {
 
     // Clear all mock function calls
     vi.clearAllMocks()
+    vi.mocked(tauri.getSttCorrectionSuggestions).mockResolvedValue([])
     vi.mocked(tauri.recoverSttApiKey).mockResolvedValue(null)
     vi.mocked(tauri.testSttConnection).mockResolvedValue(true)
     vi.mocked(tauri.benchSttConnection).mockResolvedValue(234)
@@ -292,7 +299,9 @@ describe('SttPane', () => {
 
     it('shows Volcengine network help for request transport failures', async () => {
       vi.mocked(tauri.testSttConnection).mockRejectedValue(
-        new Error('error sending request for url (https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash)'),
+        new Error(
+          'error sending request for url (https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash)',
+        ),
       )
 
       mockAppStore.config.stt_provider = 'volcengine-flash'
@@ -415,5 +424,33 @@ describe('SttPane', () => {
       expect(mockAppStore.setSttLatencyMs).toHaveBeenCalledWith(null)
       expect(mockAppStore.setSttTestStatus).toHaveBeenCalledWith('idle')
     })
+  })
+})
+
+describe('稳定版和成长版的语音设置', () => {
+  it('使用统一服务时保留纠错确认与可选声纹开关', async () => {
+    mockAppStore.config.stt_provider = 'cloud-opus'
+    const item = {
+      id: 1,
+      wrong_text: '语因',
+      correct_text: '语音',
+      source_count: 1,
+      status: 'pending',
+      created_at: '',
+      updated_at: '',
+      last_seen_at: '',
+    }
+    vi.mocked(tauri.getSttCorrectionSuggestions).mockResolvedValueOnce([item]).mockResolvedValue([])
+    vi.mocked(tauri.markSttCorrectionSuggestion).mockClear()
+    render(<SttPane />)
+    expect(screen.getByDisplayValue('Cloud Opus')).toBeTruthy()
+    expect(screen.getByText('settings.voiceProfileSlot')).toBeTruthy()
+    expect(await screen.findByText('语因')).toBeTruthy()
+    expect(tauri.markSttCorrectionSuggestion).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('忽略'))
+    await waitFor(() =>
+      expect(tauri.markSttCorrectionSuggestion).toHaveBeenCalledWith(1, 'ignored'),
+    )
+    cleanup()
   })
 })

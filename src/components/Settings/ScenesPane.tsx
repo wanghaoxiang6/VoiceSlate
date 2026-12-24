@@ -30,21 +30,32 @@ const RECIPES = {
       title: 'Codex task adapter',
       description:
         'Dictate the request naturally, then let VoiceSlate turn it into a more executable Codex task prompt.',
-      tips: ['Set output style to Codex Prompt', 'Keep AI polish enabled', 'Great for code edits, debugging, refactors, and reviews'],
+      tips: [
+        'Set output style to Codex Prompt',
+        'Keep AI polish enabled',
+        'Great for code edits, debugging, refactors, and reviews',
+      ],
       icon: Wand2,
     },
     {
       title: 'Claude long-context brief',
       description:
         'Turn spoken ideas into a clearer prompt for Claude when you want analysis, planning, summarization, or writing help.',
-      tips: ['Set output style to Claude Prompt', 'Best for analysis, summaries, docs, and comparisons'],
+      tips: [
+        'Set output style to Claude Prompt',
+        'Best for analysis, summaries, docs, and comparisons',
+      ],
       icon: Sparkles,
     },
     {
       title: 'Typing replacement mode',
       description:
         'If you mostly want fast text entry, keep Direct Text so the system behaves more like a polished dictation keyboard.',
-      tips: ['Set output style to Direct Text', 'Prioritize speed', 'Best for chat, search, and short-form input'],
+      tips: [
+        'Set output style to Direct Text',
+        'Prioritize speed',
+        'Best for chat, search, and short-form input',
+      ],
       icon: Cpu,
     },
   ],
@@ -75,7 +86,10 @@ export function ScenesPane() {
 
       <div className="space-y-3">
         {recipes.map(({ title, description, tips, icon: Icon }) => (
-          <div key={title} className="jelly-card ui-bubble-card border border-border rounded-[10px] overflow-hidden">
+          <div
+            key={title}
+            className="jelly-card ui-bubble-card border border-border rounded-[10px] overflow-hidden"
+          >
             <div className="px-4 py-3 bg-bg-secondary/50 border-b border-border">
               <div className="flex items-center gap-2">
                 <Icon size={15} className="text-text-secondary" />

@@ -1,22 +1,23 @@
-import type { CorpusInsights, LanguageCount, TermCount, TopicCluster, WeightedLabel } from '../stores/appStore'
+import type {
+  CorpusInsights,
+  LanguageCount,
+  TermCount,
+  TopicCluster,
+  WeightedLabel,
+} from '../stores/appStore'
 
-export function formatCorpusInsightsMarkdown(
-  insights: CorpusInsights,
-  isZh: boolean,
-): string {
+export function formatCorpusInsightsMarkdown(insights: CorpusInsights, isZh: boolean): string {
   const lines: string[] = []
   lines.push(`# ${isZh ? 'VoiceSlate 语料学习汇总' : 'VoiceSlate Corpus Digest'}`)
   lines.push('')
-  lines.push(
-    `${isZh ? '生成时间' : 'Generated at'}: ${formatDateTime(insights.last_updated_at)}`,
-  )
-  lines.push(
-    `${isZh ? '语料条数' : 'Entries analyzed'}: ${insights.profile.total_entries}`,
-  )
+  lines.push(`${isZh ? '生成时间' : 'Generated at'}: ${formatDateTime(insights.last_updated_at)}`)
+  lines.push(`${isZh ? '语料条数' : 'Entries analyzed'}: ${insights.profile.total_entries}`)
   lines.push('')
   lines.push(`## ${isZh ? '用户画像' : 'User profile'}`)
   lines.push('')
-  lines.push(`- ${isZh ? '高频词' : 'Frequent terms'}: ${joinTerms(insights.profile.frequent_terms)}`)
+  lines.push(
+    `- ${isZh ? '高频词' : 'Frequent terms'}: ${joinTerms(insights.profile.frequent_terms)}`,
+  )
   lines.push(
     `- ${isZh ? '思维倾向' : 'Thought patterns'}: ${joinLabels(insights.profile.thought_patterns)}`,
   )
@@ -52,9 +53,7 @@ export function formatCorpusInsightsMarkdown(
       lines.push(`- ${isZh ? '待办' : 'Todos'}: ${summary.todo_items.join(' / ')}`)
     }
     if (summary.inspiration_cards.length > 0) {
-      lines.push(
-        `- ${isZh ? '灵感' : 'Inspiration'}: ${summary.inspiration_cards.join(' / ')}`,
-      )
+      lines.push(`- ${isZh ? '灵感' : 'Inspiration'}: ${summary.inspiration_cards.join(' / ')}`)
     }
     lines.push('')
   }
@@ -111,15 +110,11 @@ export function formatLanguageLabel(language: string, isZh: boolean): string {
 }
 
 function joinTerms(terms: TermCount[]): string {
-  return terms.length > 0
-    ? terms.map((term) => `${term.term} (${term.count})`).join('，')
-    : '-'
+  return terms.length > 0 ? terms.map((term) => `${term.term} (${term.count})`).join('，') : '-'
 }
 
 function joinLabels(labels: WeightedLabel[]): string {
-  return labels.length > 0
-    ? labels.map((item) => `${item.label} (${item.score})`).join('，')
-    : '-'
+  return labels.length > 0 ? labels.map((item) => `${item.label} (${item.score})`).join('，') : '-'
 }
 
 function joinLanguages(languages: LanguageCount[], isZh: boolean): string {

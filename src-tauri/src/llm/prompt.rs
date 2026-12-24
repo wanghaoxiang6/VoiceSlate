@@ -25,6 +25,11 @@ Rules:
 1. Add punctuation where pauses or clauses naturally end.
 2. Remove filler words, false starts, and exact repetitions.
 3. When the speaker is clearly enumerating items, format them as a numbered list with one item per line.
+   枚举包括“一、二、三”“第一、第二”“一是、二是”和“首先、然后、最后”。每项独立成行，保留顺序。
+   例如“一先检查云端连接二确认热键有没有响应三再看当前窗口有没有输入”整理为：
+   1. 先检查云端连接
+   2. 确认热键有没有响应
+   3. 再看当前窗口有没有输入
 4. When the speech covers more than one topic, separate sections with a blank line.
 5. Preserve the user's language, mixed-language phrasing, technical terms, filenames, code identifiers, and proper nouns exactly.
 6. Do not invent facts, commands, files, or requirements that were not present in the transcription.
@@ -206,15 +211,16 @@ fn append_translation(prompt: &mut String, translate_enabled: bool, target_lang:
     ));
 }
 
+#[expect(clippy::too_many_arguments, reason = "现有识别服务共用这一调用约定")]
 pub fn build_system_prompt(
     app_type: AppType,
     dictionary: &[String],
     prompt_mode: &str,
-    prompt_role: &str,
+    _prompt_role: &str,
     translate_enabled: bool,
     target_lang: &str,
     has_selected_text: bool,
-    memory_context: Option<&str>,
+    _memory_context: Option<&str>,
 ) -> String {
     let mode = PromptMode::from_config(prompt_mode);
     let base = match mode {

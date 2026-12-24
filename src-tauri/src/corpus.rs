@@ -481,8 +481,14 @@ pub fn archives_for_entries(
     }
 }
 
-fn display_text(entry:&CorpusSourceEntry)->String{
-    entry.corrected_text.as_deref().map(str::trim).filter(|t|!t.is_empty()).unwrap_or(entry.raw_text.trim()).to_string()
+fn display_text(entry: &CorpusSourceEntry) -> String {
+    entry
+        .corrected_text
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(entry.raw_text.trim())
+        .to_string()
 }
 
 fn extract_date(timestamp: &str) -> String {
@@ -716,7 +722,7 @@ fn top_terms_from_entry(terms: &[String]) -> Vec<String> {
 }
 
 fn cooccurrence_pairs(terms: &[String]) -> Vec<String> {
-    let mut unique = terms.iter().cloned().collect::<Vec<_>>();
+    let mut unique = terms.to_vec();
     unique.sort();
     unique.dedup();
     let mut pairs = Vec::new();

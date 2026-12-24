@@ -103,7 +103,9 @@ export function DoneStep() {
           <div className="flex items-center gap-2 mb-2">
             <ShieldAlert size={14} className="text-amber-500 shrink-0" />
             <span className="text-[12px] font-medium text-text-primary">
-              {isZh ? '键盘输出需要辅助功能权限' : 'Keyboard output requires Accessibility permission'}
+              {isZh
+                ? '键盘输出需要辅助功能权限'
+                : 'Keyboard output requires Accessibility permission'}
             </span>
           </div>
           <button

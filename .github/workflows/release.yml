@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
 
       - uses: dtolnay/rust-toolchain@stable
@@ -69,6 +69,7 @@ jobs:
           workspaces: src-tauri -> target
 
       - run: npm ci
+      - run: npm run prepare:desktop
 
       - uses: tauri-apps/tauri-action@v0
         env:

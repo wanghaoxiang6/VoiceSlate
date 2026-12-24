@@ -314,7 +314,7 @@ export function Growth({
       if (a.op === 'range') setTab(1)
       message(info)
     } catch (e) {
-      message('未完成　' + String(e))
+      message('未完成&emsp;' + String(e))
     } finally {
       busy(false)
     }
@@ -357,7 +357,7 @@ export function Growth({
       <article key={r.id} className="vs-item">
         <div className="vs-line">
           <small>
-            {fmt(r.at)}　{r.app}
+            {fmt(r.at)}&emsp;{r.app}
           </small>
           {n.state && (
             <span className="vs-badge">
@@ -368,7 +368,7 @@ export function Growth({
         </div>
         {n.title && <h3>{n.title}</h3>}
         <p className="vs-quote">{short(r.corrected || r.raw || '无首次识别文字', 180)}</p>
-        {n.reason && <p>当时的理由　{n.reason}</p>}
+        {n.reason && <p>当时的理由&emsp;{n.reason}</p>}
         {versions(r)}
         {n.tags.length > 0 && (
           <div className="vs-tags">
@@ -388,7 +388,7 @@ export function Growth({
         {n.updates.map((u) => (
           <div className="vs-step" key={u.key}>
             <small>
-              {fmt(u.at)}　{u.state}
+              {fmt(u.at)}&emsp;{u.state}
             </small>
             <p>{u.text}</p>
           </div>
@@ -677,7 +677,7 @@ export function Growth({
         <>
           <p>{due.note.title}</p>
           <small>
-            {fmt(due.at)}　{short(due.raw, 80)}
+            {fmt(due.at)}&emsp;{short(due.raw, 80)}
           </small>
           <div className="vs-actions">
             <button className="primary" onClick={() => action(due, 'answer')}>
@@ -840,7 +840,7 @@ function Trends({
                 {i ? period.from : period.mid} 至 {i ? period.last : data.today}
               </small>
               <span>
-                {n} / {period.sizes[i]} 条　
+                {n} / {period.sizes[i]} 条&emsp;
                 {period.sizes[i] ? ((n / period.sizes[i]) * 100).toFixed(1) + '%' : '—'}
               </span>
             </div>
@@ -1040,7 +1040,7 @@ function Settings({
       </article>
       <article className="vs-item">
         <h3>备份与恢复</h3>
-        <p>最近一次本机备份　{fmt(data.last)}</p>
+        <p>最近一次本机备份&emsp;{fmt(data.last)}</p>
         {data.failed && <p role="alert">{data.failed}</p>}
         <p>
           本机自动备份依赖当前 Windows 使用者，最多保留 7
@@ -1081,8 +1081,8 @@ function Settings({
           <summary>本机恢复点（{names.length}）</summary>
           {names.map((n) => (
             <button disabled={locked} key={n} onClick={() => file('auto', { name: n })}>
-              {n.slice(5, 9)}-{n.slice(9, 11)}-{n.slice(11, 13)}　{n.slice(14, 16)}:
-              {n.slice(16, 18)}　预览
+              {n.slice(5, 9)}-{n.slice(9, 11)}-{n.slice(11, 13)}&emsp;{n.slice(14, 16)}:
+              {n.slice(16, 18)}&emsp;预览
             </button>
           ))}
         </details>

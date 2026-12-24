@@ -6,7 +6,7 @@ export interface ChildSlotAudioArtifacts {
 
 export function createChildSlotAudioArtifacts(
   samples: Float32Array,
-  sampleRate = 16_000
+  sampleRate = 16_000,
 ): ChildSlotAudioArtifacts {
   const pcmBuffer = float32ToPcm16(samples)
   const wavBuffer = encodeWav(samples, sampleRate)
@@ -21,7 +21,7 @@ export function createChildSlotAudioArtifacts(
 export function resampleAudio(
   samples: Float32Array,
   sourceSampleRate: number,
-  targetSampleRate = 16_000
+  targetSampleRate = 16_000,
 ): Float32Array {
   if (!samples.length || sourceSampleRate === targetSampleRate) {
     return samples
@@ -36,9 +36,7 @@ export function resampleAudio(
     const leftIndex = Math.floor(position)
     const rightIndex = Math.min(leftIndex + 1, samples.length - 1)
     const interpolation = position - leftIndex
-    output[index] =
-      samples[leftIndex] * (1 - interpolation) +
-      samples[rightIndex] * interpolation
+    output[index] = samples[leftIndex] * (1 - interpolation) + samples[rightIndex] * interpolation
   }
 
   return output

@@ -107,6 +107,12 @@ pub struct VolcengineStandardProvider {
     client: reqwest::Client,
 }
 
+impl Default for VolcengineStandardProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl VolcengineStandardProvider {
     pub fn new() -> Self {
         Self {
@@ -125,7 +131,9 @@ async fn send_recognition_request(
     let retry = request.try_clone();
     let response = match request.send().await {
         Err(error) if error.is_connect() || (query && !error.is_builder()) => {
-            let Some(retry) = retry else { return Err(error.into()) };
+            let Some(retry) = retry else {
+                return Err(error.into());
+            };
             tracing::warn!("识别连接中断，稍后重试一次");
             tokio::time::sleep(std::time::Duration::from_millis(900)).await;
             retry.send().await?

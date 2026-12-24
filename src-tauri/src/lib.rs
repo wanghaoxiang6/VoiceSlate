@@ -11,6 +11,7 @@ pub mod screenshot;
 pub mod storage;
 pub mod stt;
 pub mod voice_identity;
+pub mod voice_profile;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -29,7 +30,7 @@ use std::time::{Duration, Instant};
 
 /// Default cloud API base URL. Override with the `API_BASE_URL` environment variable.
 pub const DEFAULT_API_BASE_URL: &str = "http://127.0.0.1:8788";
-const LOCAL_BACKEND_BOOT_TIMEOUT_MS: u64 = 7_000;
+const LOCAL_BACKEND_BOOT_TIMEOUT_MS: u64 = 30_000;
 const LOCAL_BACKEND_HEALTH_TIMEOUT_MS: u64 = 900;
 
 /// Read the cloud API base URL from the environment, falling back to the compiled default.
@@ -88,11 +89,11 @@ fn dev_project_path(relative: impl AsRef<std::path::Path>) -> Option<std::path::
 
 fn resolve_backend_script_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     bundled_resource_path(app, std::path::Path::new("backend").join("server.mjs"))
-        .or_else(|| dev_project_path(std::path::Path::new("backend").join("server.mjs")))
+        .or_else(|| dev_project_path("resources/backend/server.mjs"))
 }
 
 fn resolve_backend_root_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    bundled_resource_path(app, "backend").or_else(|| dev_project_path("backend"))
+    bundled_resource_path(app, "backend").or_else(|| dev_project_path("resources/backend"))
 }
 
 fn resolve_backend_node_path(app: &tauri::AppHandle) -> std::path::PathBuf {
@@ -115,7 +116,10 @@ fn resolve_backend_node_path(app: &tauri::AppHandle) -> std::path::PathBuf {
 }
 
 async fn is_backend_healthy(health_url: &str) -> bool {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .unwrap_or_default();
     match client
         .get(health_url)
         .timeout(Duration::from_millis(LOCAL_BACKEND_HEALTH_TIMEOUT_MS))
@@ -153,6 +157,9 @@ fn spawn_local_backend_process(
     command
         .arg(script_path)
         .current_dir(backend_root)
+        .env("NO_PROXY", "127.0.0.1,localhost,::1")
+        .env("STT_DEFAULT_PROVIDER", "cloud-opus")
+        .env("CLOUD_STT_UPSTREAM_PROVIDER", "volcengine-flash")
         .env("VOICE_SLATE_BACKEND_HOST", host)
         .env("VOICE_SLATE_BACKEND_PORT", port)
         .env("VOICE_SLATE_BACKEND_URL", api_base)
@@ -212,6 +219,59 @@ fn ensure_local_backend_service(app: tauri::AppHandle, data_dir: std::path::Path
             LOCAL_BACKEND_BOOT_TIMEOUT_MS
         );
     });
+}
+
+#[cfg(target_os = "windows")]
+fn set_windows_launcher_autostart(enabled: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let install_dir = exe
+        .parent()
+        .ok_or_else(|| "Failed to resolve VoiceSlate install directory".to_string())?;
+    let launcher = install_dir.join("launch-voiceslate-local.vbs");
+    if enabled && !launcher.is_file() {
+        return Err("未找到启动脚本，请使用完整的 Windows 安装目录".into());
+    }
+    let run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+    let status = if enabled {
+        let value = format!("wscript.exe \"{}\"", launcher.display());
+        std::process::Command::new("reg")
+            .args(["add", run_key, "/v", "VoiceSlate", "/t", "REG_SZ", "/d"])
+            .arg(value)
+            .args(["/f"])
+            .status()
+            .map_err(|e| e.to_string())?
+    } else {
+        std::process::Command::new("reg")
+            .args(["delete", run_key, "/v", "VoiceSlate", "/f"])
+            .status()
+            .map_err(|e| e.to_string())?
+    };
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Failed to update Windows startup registry, exit code {:?}",
+            status.code()
+        ))
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_platform_autostart(app: &tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let autolaunch = app.autolaunch();
+    if enabled {
+        autolaunch.enable().map_err(|e| e.to_string())
+    } else {
+        autolaunch.disable().map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn set_platform_autostart(_app: &tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    set_windows_launcher_autostart(enabled)
 }
 
 fn init_diagnostic_logging() {
@@ -385,15 +445,25 @@ async fn start_recording(
 }
 
 #[tauri::command]
-fn cancel_growth_note(state:tauri::State<'_,pipeline::PipelineHandle>,key:String){state.cancel_note(&key)}
+fn cancel_growth_note(state: tauri::State<'_, pipeline::PipelineHandle>, key: String) {
+    state.cancel_note(&key)
+}
 
 #[tauri::command]
-fn growth_note_active(state:tauri::State<'_,pipeline::PipelineHandle>)->bool{state.note_active()}
+fn growth_note_active(state: tauri::State<'_, pipeline::PipelineHandle>) -> bool {
+    state.note_active()
+}
 
 #[tauri::command]
-async fn start_growth_note(window:tauri::Window,state:tauri::State<'_,pipeline::PipelineHandle>,key:String)->Result<(),String>{
-    if window.label()!="main" || key.is_empty(){return Err("请从成长页面开始".into());}
-    state.start_note(key).await.map_err(|e|e.to_string())
+async fn start_growth_note(
+    window: tauri::Window,
+    state: tauri::State<'_, pipeline::PipelineHandle>,
+    key: String,
+) -> Result<(), String> {
+    if window.label() != "main" || key.is_empty() {
+        return Err("请从成长页面开始".into());
+    }
+    state.start_note(key).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -793,11 +863,29 @@ async fn test_stt_connection(
         .await
         .unwrap_or(api_key);
 
-    if api_key.is_empty() && provider != "local-whisper" {
+    if api_key.is_empty() && provider != "local-whisper" && provider != "cloud-opus" {
         return Ok(false);
     }
 
     match provider.as_str() {
+        "cloud-opus" => {
+            let client = reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .map_err(|e| e.to_string())?;
+            let resp = client
+                .get("http://127.0.0.1:8788/api/stt/providers?provider=cloud-opus")
+                .timeout(std::time::Duration::from_secs(5))
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+            if !resp.status().is_success() {
+                return Ok(false);
+            }
+            let info: serde_json::Value = resp.json().await.map_err(|err| err.to_string())?;
+            Ok(info["upstream_provider"] == "volcengine-flash"
+                && (info["configured"] == true || !api_key.trim().is_empty()))
+        }
         "local-whisper" => {
             let client = reqwest::Client::new();
             let resp = client
@@ -1114,11 +1202,29 @@ async fn bench_stt_connection(
         .await
         .unwrap_or(api_key);
 
-    if api_key.is_empty() && provider != "local-whisper" {
+    if api_key.is_empty() && provider != "local-whisper" && provider != "cloud-opus" {
         return Err("API key is empty".to_string());
     }
 
     match provider.as_str() {
+        "cloud-opus" => {
+            let client = reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .map_err(|e| e.to_string())?;
+            let t0 = std::time::Instant::now();
+            let resp = client
+                .get("http://127.0.0.1:8788/api/stt/providers?provider=cloud-opus")
+                .timeout(std::time::Duration::from_secs(5))
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+            let elapsed = t0.elapsed().as_millis() as u32;
+            if !resp.status().is_success() {
+                return Err(format!("HTTP {}", resp.status()));
+            }
+            Ok(elapsed)
+        }
         "local-whisper" => {
             let client = reqwest::Client::new();
             let t0 = std::time::Instant::now();
@@ -1397,6 +1503,30 @@ async fn update_history_correction(
 }
 
 #[tauri::command]
+async fn get_stt_correction_suggestions(
+    state: tauri::State<'_, storage::HistoryStore>,
+    min_count: Option<i64>,
+    limit: Option<u32>,
+) -> Result<Vec<storage::SttCorrectionSuggestion>, String> {
+    state
+        .list_stt_correction_suggestions(min_count.unwrap_or(1), limit.unwrap_or(20))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn mark_stt_correction_suggestion(
+    state: tauri::State<'_, storage::HistoryStore>,
+    id: i64,
+    status: String,
+) -> Result<(), String> {
+    state
+        .mark_stt_correction_suggestion(id, &status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn get_history_stats(
     state: tauri::State<'_, storage::HistoryStore>,
 ) -> Result<storage::HistoryStats, String> {
@@ -1607,15 +1737,17 @@ async fn set_session_token(
 
 #[tauri::command]
 async fn set_account_context(
-    history:tauri::State<'_, storage::HistoryStore>,
+    history: tauri::State<'_, storage::HistoryStore>,
     state: tauri::State<'_, voice_identity::AccountContextStore>,
     user_id: Option<String>,
     plan: String,
 ) -> Result<(), String> {
     let mut guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    let next=user_id.filter(|value| !value.trim().is_empty());
-    history.change_owner(next.as_deref()).map_err(|e|e.to_string())?;
-    guard.user_id=next;
+    let next = user_id.filter(|value| !value.trim().is_empty());
+    history
+        .change_owner(next.as_deref())
+        .map_err(|e| e.to_string())?;
+    guard.user_id = next;
     guard.plan = if plan.trim().is_empty() {
         "free".to_string()
     } else {
@@ -1652,6 +1784,7 @@ async fn get_voice_identity_center(
         .map_err(|e| e.to_string())
 }
 
+#[expect(clippy::too_many_arguments, reason = "保持现有界面命令的参数兼容")]
 #[tauri::command]
 async fn record_voice_profile_sample(
     app: tauri::AppHandle,
@@ -1842,13 +1975,7 @@ async fn set_auto_start(
     config_state: tauri::State<'_, storage::ConfigManager>,
     enabled: bool,
 ) -> Result<(), String> {
-    use tauri_plugin_autostart::ManagerExt;
-    let autolaunch = app.autolaunch();
-    if enabled {
-        autolaunch.enable().map_err(|e| e.to_string())?;
-    } else {
-        autolaunch.disable().map_err(|e| e.to_string())?;
-    }
+    set_platform_autostart(&app, enabled)?;
     let mut config = config_state.load().await.map_err(|e| e.to_string())?;
     config.auto_start = enabled;
     config_state
@@ -1955,8 +2082,7 @@ fn merge_config_update(
         !current.llm_api_key.trim().is_empty() && incoming.llm_api_key.trim().is_empty();
     let incoming_reverts_hotkey = !current.hotkey.eq_ignore_ascii_case(&defaults.hotkey)
         && incoming.hotkey.eq_ignore_ascii_case(&defaults.hotkey);
-    let incoming_looks_stale =
-        incoming_drops_audio_device || incoming_drops_llm_key || incoming_reverts_hotkey;
+    let incoming_looks_stale = incoming_drops_audio_device || incoming_drops_llm_key;
 
     if incoming_drops_audio_device {
         merged.audio_input_device = current.audio_input_device.clone();
@@ -1978,7 +2104,7 @@ fn merge_config_update(
         key.is_empty() || key == "local-whisper"
     };
     if has_real_cloud_stt(current)
-        && (incoming_has_placeholder_stt_key
+        && ((incoming_has_placeholder_stt_key && incoming.stt_provider != "cloud-opus")
             || (incoming_looks_stale && incoming.stt_provider != current.stt_provider))
     {
         merged.stt_provider = current.stt_provider.clone();
@@ -2111,7 +2237,9 @@ fn register_configured_shortcuts(
     // 单独的左右 Alt 使用现有的 Windows 监听通道，不再重复注册。
     let mut failed = Vec::new();
     for binding in unique_bindings {
-        if should_use_custom_alt_watcher(&binding) { continue; }
+        if should_use_custom_alt_watcher(&binding) {
+            continue;
+        }
         let Some(shortcut) = parse_hotkey(&binding) else {
             failed.push(binding);
             continue;
@@ -2145,8 +2273,10 @@ fn should_use_custom_alt_watcher(hotkey: &str) -> bool {
 
 #[cfg(target_os = "windows")]
 fn is_windows_custom_alt_hotkey(hotkey: &str) -> bool {
-    matches!(hotkey.trim().to_ascii_lowercase().as_str(),
-        "altright" | "rightalt" | "ralt" | "altleft" | "leftalt" | "lalt")
+    matches!(
+        hotkey.trim().to_ascii_lowercase().as_str(),
+        "altright" | "rightalt" | "ralt" | "altleft" | "leftalt" | "lalt"
+    )
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -2155,12 +2285,16 @@ fn is_windows_custom_alt_hotkey(_hotkey: &str) -> bool {
 }
 
 fn should_ignore_duplicate_press(app_handle: &tauri::AppHandle, binding: &str) -> bool {
-    if is_windows_custom_alt_hotkey(binding) { return false; }
+    if is_windows_custom_alt_hotkey(binding) {
+        return false;
+    }
     if let Some(guard) = app_handle.try_state::<HotkeyPressGuard>() {
         let mut last_press = guard.0.lock().unwrap_or_else(|e| e.into_inner());
         let now = Instant::now();
         if let Some((key, previous)) = last_press.as_ref() {
-            if key.eq_ignore_ascii_case(binding) && now.duration_since(*previous) < Duration::from_millis(75) {
+            if key.eq_ignore_ascii_case(binding)
+                && now.duration_since(*previous) < Duration::from_millis(75)
+            {
                 return true;
             }
         }
@@ -2399,13 +2533,19 @@ unsafe extern "system" fn windows_alt_hook_proc(
             _ => None,
         };
         if let Some(shortcut) = matched_shortcut {
-            let down = if kb.vkCode == VK_RMENU as u32 { &RIGHT_ALT_DOWN } else { &LEFT_ALT_DOWN };
+            let down = if kb.vkCode == VK_RMENU as u32 {
+                &RIGHT_ALT_DOWN
+            } else {
+                &LEFT_ALT_DOWN
+            };
             let pressed = matches!(w_param as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
             let released = matches!(w_param as u32, WM_KEYUP | WM_SYSKEYUP);
             if released && !alt_edge(down, false) {
                 return CallNextHookEx(std::ptr::null_mut(), code, w_param, l_param);
             }
-            if pressed && down.load(Ordering::SeqCst) { return 1; }
+            if pressed && down.load(Ordering::SeqCst) {
+                return 1;
+            }
             let maybe_handle = WINDOWS_ALT_HOOK_APP
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2438,22 +2578,37 @@ unsafe extern "system" fn windows_alt_hook_proc(
                         trigger.is_stop
                             || session_binding_matches(&active_session, &trigger.binding)
                             || (trigger.start_action == Some(ShortcutAction::Record)
-                                && matches!(active_session.as_ref().map(|s| s.action), Some(ShortcutAction::Record))
-                                && app_handle.state::<HotkeyModeCache>().0.lock().unwrap_or_else(|e| e.into_inner()).as_str() == "toggle")
+                                && matches!(
+                                    active_session.as_ref().map(|s| s.action),
+                                    Some(ShortcutAction::Record)
+                                )
+                                && app_handle
+                                    .state::<HotkeyModeCache>()
+                                    .0
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .as_str()
+                                    == "toggle")
                     }
                     pipeline::PipelineState::Transcribing
                     | pipeline::PipelineState::Polishing
                     | pipeline::PipelineState::Outputting => false,
                 };
                 if !should_handle {
-                    if released { return 1; }
+                    if released {
+                        return 1;
+                    }
                     return CallNextHookEx(std::ptr::null_mut(), code, w_param, l_param);
                 }
 
                 match w_param as u32 {
                     WM_KEYDOWN | WM_SYSKEYDOWN => {
                         if alt_edge(down, true) {
-                            dispatch_hotkey_state(app_handle, trigger.clone(), ShortcutState::Pressed);
+                            dispatch_hotkey_state(
+                                app_handle,
+                                trigger.clone(),
+                                ShortcutState::Pressed,
+                            );
                         }
                         return 1;
                     }
@@ -2491,7 +2646,11 @@ fn spawn_windows_alt_hook(app_handle: tauri::AppHandle) {
 
             if hook.is_null() {
                 tracing::error!("无法启用左右 Alt 快捷键");
-                if let Some(app) = WINDOWS_ALT_HOOK_APP.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+                if let Some(app) = WINDOWS_ALT_HOOK_APP
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+                {
                     let _ = app.emit("pipeline:error", "Alt 不可用，请点录音条");
                 }
                 return;
@@ -2881,6 +3040,20 @@ mod tests {
     }
 
     #[test]
+    fn explicit_switch_to_cloud_opus_is_allowed() {
+        let mut current = storage::AppConfig::default();
+        current.stt_provider = "volcengine-standard".into();
+        current.stt_api_key = "example".into();
+        let mut incoming = current.clone();
+        incoming.stt_provider = "cloud-opus".into();
+        incoming.stt_api_key.clear();
+        assert_eq!(
+            merge_config_update(&current, &incoming).stt_provider,
+            "cloud-opus"
+        );
+    }
+
+    #[test]
     fn merge_config_update_preserves_standard_stt_when_stale_save_switches_to_flash() {
         let mut current = storage::AppConfig::default();
         current.stt_provider = "volcengine-standard".to_string();
@@ -2994,15 +3167,9 @@ pub fn run() {
                 },
             ))));
 
-            // Sync auto-start state with system
-            {
-                use tauri_plugin_autostart::ManagerExt;
-                let autolaunch = app.handle().autolaunch();
-                let is_enabled = autolaunch.is_enabled().unwrap_or(false);
-                if initial_config.auto_start && !is_enabled {
-                    let _ = autolaunch.enable();
-                } else if !initial_config.auto_start && is_enabled {
-                    let _ = autolaunch.disable();
+            if initial_config.auto_start {
+                if let Err(err) = set_platform_autostart(app.handle(), true) {
+                    tracing::warn!("未能设置开机启动：{}", err);
                 }
             }
 
@@ -3030,7 +3197,26 @@ pub fn run() {
             }
 
             if !has_child_pet_window {
+                let guard_app = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        let Ok(config) = guard_app.state::<storage::ConfigManager>().load().await
+                        else {
+                            continue;
+                        };
+                        if !config.capsule_auto_hide {
+                            if let Some(win) = guard_app.get_webview_window("capsule") {
+                                if !win.is_visible().unwrap_or(true) {
+                                    let _ = win.set_always_on_top(true);
+                                    let _ = win.show();
+                                }
+                            }
+                        }
+                    }
+                });
                 if let Some(capsule) = app.get_webview_window("capsule") {
+                    let _ = capsule.set_always_on_top(true);
                     let _ = capsule.show();
                 }
             }
@@ -3158,7 +3344,10 @@ pub fn run() {
                             .lock()
                             .unwrap_or_else(|e| e.into_inner());
                         let desktop_exit = cfg!(target_os = "windows") && !has_child_pet_window;
-                        if desktop_exit && handle.state::<pipeline::PipelineHandle>().current_state() != pipeline::PipelineState::Idle {
+                        if desktop_exit
+                            && handle.state::<pipeline::PipelineHandle>().current_state()
+                                != pipeline::PipelineState::Idle
+                        {
                             api.prevent_close();
                             let _ = handle.emit("pipeline:error", "请先完成或取消录音");
                             return;
@@ -3187,7 +3376,9 @@ pub fn run() {
                                         }
                                     }
                                 }
-                                if !desktop_exit { let _ = w.hide(); }
+                                if !desktop_exit {
+                                    let _ = w.hide();
+                                }
                             }
                             if desktop_exit {
                                 handle.exit(0);
@@ -3294,6 +3485,8 @@ pub fn run() {
             get_history,
             search_history,
             update_history_correction,
+            get_stt_correction_suggestions,
+            mark_stt_correction_suggestion,
             get_history_stats,
             clear_history,
             get_corpus_insights,
